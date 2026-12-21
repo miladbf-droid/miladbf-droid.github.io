@@ -80,13 +80,13 @@ const nodes=works.map((w,i)=>{
  </section>
  <section class="chapter" id="papers" aria-labelledby="pub-title">
   <div class="frame">
-   <a class="constellation" aria-label="Explore connections in the research map" href={href('map/')}>
+   <a class="constellation" aria-label={'Explore publications, topics and methods in the research map. '+hubs.map(t=>t.name).join(', ')} href={href('map/')}>
     <svg viewBox="0 0 460 420" aria-hidden="true">
      {nodes.map(n=>n.ties.map(t=><path d={`M${t.x} ${t.y}L${n.x} ${n.y}`} stroke="currentColor" stroke-width="1.3"/>))}
      {nodes.map(n=><circle cx={n.x} cy={n.y} r="4" fill="white"/>)}
      {hubs.map(t=><g transform={`translate(${t.x} ${t.y})`}>
        <circle r="13" fill="#073345" stroke="currentColor"/><circle r="5" fill="currentColor"/>
-       <text y={t.y<100?-23:34} text-anchor="middle">{t.name}</text>
+       <text y={t.y<100?-23:34} text-anchor="middle">{t.name+' '}</text>
      </g>)}
     </svg>
    </a>
