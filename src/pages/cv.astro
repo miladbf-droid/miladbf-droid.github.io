@@ -140,11 +140,11 @@ const contents = [
 </Layout>
 
 <script>
-  const printButton = document.querySelector<HTMLButtonElement>('#print-cv')
-  if (printButton) {
+  import { onPage } from '../lib/navigation'
+  onPage<HTMLButtonElement>('#print-cv', (printButton, signal) => {
     printButton.hidden = false
-    printButton.addEventListener('click', () => window.print())
-  }
+    printButton.addEventListener('click', () => window.print(), { signal })
+  })
 </script>
 
 <style>

@@ -118,103 +118,105 @@ const line = curve(run, 'outflow');
 <script>
   import { curve, describeBalance, describeChange, DT, simulate, STEPS, type Run } from '../lib/reservoir';
 
-  const root = document.querySelector<HTMLElement>('#experiment')!;
-  const find = <T extends Element = HTMLElement>(id: string) => root.querySelector<T>('#' + id)!;
-  const control = (id: string) => find<HTMLInputElement>(id);
-  const primary = control('storage-time');
-  const secondary = control('second-time');
-  const compare = control('compare-flow');
-  const inspect = control('inspect-flow');
-  const tracking = find('tracking');
-  const reset = find('reset-flow');
+  import { onPage } from '../lib/navigation';
+  onPage('#experiment', (root, signal) => {
+    const find = <T extends Element = HTMLElement>(id: string) => root.querySelector<T>('#' + id)!;
+    const control = (id: string) => find<HTMLInputElement>(id);
+    const primary = control('storage-time');
+    const secondary = control('second-time');
+    const compare = control('compare-flow');
+    const inspect = control('inspect-flow');
+    const tracking = find('tracking');
+    const reset = find('reset-flow');
 
-  let a: Run;
-  let b: Run | undefined;
-  let followPeak = true;
+    let a: Run;
+    let b: Run | undefined;
+    let followPeak = true;
 
-  function clock(index: number) {
-    const minutes = index * DT / 60;
-    return Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0');
-  }
-
-  function inspectInterval() {
-    const i = inspect.valueAsNumber;
-    const step = a.steps[i]!;
-    const interval = clock(i) + '–' + clock(i + 1);
-    const incoming = step.inflow.toFixed(1);
-    const outgoing = step.outflow.toFixed(1);
-    tracking.style.left = (i + 0.5) / STEPS * 100 + '%';
-    find('spot-in').style.bottom = step.inflow + '%';
-    find('spot-a').style.bottom = step.outflow + '%';
-    find('flow-time').textContent = interval;
-    find('sample-in').textContent = incoming;
-    find('sample-a').textContent = outgoing;
-    let text = `${interval} elapsed. Inflow ${incoming}, outflow ${outgoing}`;
-    if (b) {
-      const other = b.steps[i]!.outflow;
-      find('spot-b').style.bottom = other + '%';
-      find('sample-b').textContent = other.toFixed(1);
-      text += `, second outflow ${other.toFixed(1)}`;
+    function clock(index: number) {
+      const minutes = index * DT / 60;
+      return Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0');
     }
-    inspect.setAttribute('aria-valuetext', text + ' cubic metres per second.');
-  }
 
-  function draw(run: Run, key: 'a' | 'b') {
-    const first = key === 'a';
-    const name = first ? 'primary' : 'secondary';
-    (first ? primary : secondary).setAttribute('aria-valuetext', run.hours === 1 ? '1 hour' : run.hours + ' hours');
-    find(name + '-hours').textContent = run.hours + ' h';
-    root.querySelectorAll('[data-' + name + ']').forEach(label => label.textContent = run.hours + ' h');
-    const path = curve(run, 'outflow');
-    find('outflow-' + key).setAttribute('d', path);
-    if (first) find('storage-fill').setAttribute('d', path + ' V100 H1 Z');
-    find('peak-' + key).textContent = run.peakFlow.toFixed(1) + ' m³/s';
-    find('change-' + key).textContent = describeChange(run);
-    find('balance-' + key).textContent = describeBalance(run);
-  }
-
-  function update() {
-    a = simulate(primary.valueAsNumber);
-    b = compare.checked ? simulate(secondary.valueAsNumber) : undefined;
-    find('comparison').hidden = !b;
-    root.querySelectorAll('[data-extra]').forEach(el => el.toggleAttribute('hidden', !b));
-    draw(a, 'a');
-    if (b) draw(b, 'b');
-    if (followPeak) inspect.valueAsNumber = a.outflowPeak;
-    inspectInterval();
-  }
-
-  primary.addEventListener('input', update);
-  secondary.addEventListener('input', update);
-  compare.addEventListener('change', () => {
-    if (compare.checked && secondary.value === primary.value) {
-      secondary.value = primary.value === '12' ? '6' : '12';
+    function inspectInterval() {
+      const i = inspect.valueAsNumber;
+      const step = a.steps[i]!;
+      const interval = clock(i) + '–' + clock(i + 1);
+      const incoming = step.inflow.toFixed(1);
+      const outgoing = step.outflow.toFixed(1);
+      tracking.style.left = (i + 0.5) / STEPS * 100 + '%';
+      find('spot-in').style.bottom = step.inflow + '%';
+      find('spot-a').style.bottom = step.outflow + '%';
+      find('flow-time').textContent = interval;
+      find('sample-in').textContent = incoming;
+      find('sample-a').textContent = outgoing;
+      let text = `${interval} elapsed. Inflow ${incoming}, outflow ${outgoing}`;
+      if (b) {
+        const other = b.steps[i]!.outflow;
+        find('spot-b').style.bottom = other + '%';
+        find('sample-b').textContent = other.toFixed(1);
+        text += `, second outflow ${other.toFixed(1)}`;
+      }
+      inspect.setAttribute('aria-valuetext', text + ' cubic metres per second.');
     }
+
+    function draw(run: Run, key: 'a' | 'b') {
+      const first = key === 'a';
+      const name = first ? 'primary' : 'secondary';
+      (first ? primary : secondary).setAttribute('aria-valuetext', run.hours === 1 ? '1 hour' : run.hours + ' hours');
+      find(name + '-hours').textContent = run.hours + ' h';
+      root.querySelectorAll('[data-' + name + ']').forEach(label => label.textContent = run.hours + ' h');
+      const path = curve(run, 'outflow');
+      find('outflow-' + key).setAttribute('d', path);
+      if (first) find('storage-fill').setAttribute('d', path + ' V100 H1 Z');
+      find('peak-' + key).textContent = run.peakFlow.toFixed(1) + ' m³/s';
+      find('change-' + key).textContent = describeChange(run);
+      find('balance-' + key).textContent = describeBalance(run);
+    }
+
+    function update() {
+      a = simulate(primary.valueAsNumber);
+      b = compare.checked ? simulate(secondary.valueAsNumber) : undefined;
+      find('comparison').hidden = !b;
+      root.querySelectorAll('[data-extra]').forEach(el => el.toggleAttribute('hidden', !b));
+      draw(a, 'a');
+      if (b) draw(b, 'b');
+      if (followPeak) inspect.valueAsNumber = a.outflowPeak;
+      inspectInterval();
+    }
+
+    primary.addEventListener('input', update, { signal });
+    secondary.addEventListener('input', update, { signal });
+    compare.addEventListener('change', () => {
+      if (compare.checked && secondary.value === primary.value) {
+        secondary.value = primary.value === '12' ? '6' : '12';
+      }
+      update();
+    }, { signal });
+    reset.addEventListener('click', () => {
+      primary.value = primary.defaultValue;
+      secondary.value = secondary.defaultValue;
+      compare.checked = false;
+      followPeak = true;
+      update();
+    }, { signal });
+    inspect.addEventListener('input', () => {
+      followPeak = false;
+      inspectInterval();
+    }, { signal });
+    inspect.addEventListener('pointermove', event => {
+      if (event.pointerType !== 'mouse' || event.buttons) return;
+      const rect = inspect.getBoundingClientRect();
+      const i = Math.floor(STEPS * (event.clientX - rect.left) / rect.width);
+      inspect.valueAsNumber = Math.max(0, Math.min(STEPS - 1, i));
+      followPeak = false;
+      inspectInterval();
+    }, { signal });
     update();
+    for (const element of [reset, find('flow-controls'), inspect, tracking, find('flow-readout'), find('flow-instructions')]) {
+      element.hidden = false;
+    }
   });
-  reset.addEventListener('click', () => {
-    primary.value = primary.defaultValue;
-    secondary.value = secondary.defaultValue;
-    compare.checked = false;
-    followPeak = true;
-    update();
-  });
-  inspect.addEventListener('input', () => {
-    followPeak = false;
-    inspectInterval();
-  });
-  inspect.addEventListener('pointermove', event => {
-    if (event.pointerType !== 'mouse' || event.buttons) return;
-    const rect = inspect.getBoundingClientRect();
-    const i = Math.floor(STEPS * (event.clientX - rect.left) / rect.width);
-    inspect.valueAsNumber = Math.max(0, Math.min(STEPS - 1, i));
-    followPeak = false;
-    inspectInterval();
-  });
-  update();
-  for (const element of [reset, find('flow-controls'), inspect, tracking, find('flow-readout'), find('flow-instructions')]) {
-    element.hidden = false;
-  }
 </script>
 
 <style>

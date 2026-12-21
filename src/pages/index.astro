@@ -1,99 +1,128 @@
 ---
 import Layout from '../components/Layout.astro';
 import Icon from '../components/Icon.astro';
-import Atlas from '../components/Atlas.astro';
-import Watershed from '../components/Watershed.astro';
-import Plate from '../components/Plate.astro';
-import Work from '../components/Work.astro';
 import {profile} from '../data/profile';
-import {featured,lookup,projectURL,recent,record} from '../data/projects';
-
+import {projects,projectURL,recent,record} from '../data/projects';
+import {methods,topics,works} from '../data/works';
+import {curve,simulate} from '../lib/reservoir';
 import {href} from '../lib/urls';
-const [lead,...others]=featured.map(lookup);
+
 const [first,last]=profile.name.split(' ');
+const steps=[
+ ['top','Home','M2 17c8-7 10 6 20-2M2 12c8-7 10 6 20-2M2 7c8-7 10 6 20-2'],
+ ['focus','Research','M1 19 9 5l5 9 3-5 6 10H1ZM6 11l3 2 3-2'],
+ ['watershed','Water lab','M12 2C8 8 5 11 5 15a7 7 0 0 0 14 0c0-4-3-7-7-13ZM8.5 15q0 3 3 3'],
+ ['papers','Publications','M12 7Q8 4 2 5v13q6-1 10 2 4-3 10-2V5Q16 4 12 7v13'],
+ ['about','About','M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 7 0 0 1 16 0'],
+ ['contact','Contact','M2 5h20v14H2ZM2 6l10 7 10-7']
+];
+const run=simulate();
+const places=[[210,200],[96,84],[338,76],[88,287],[371,273],[233,361]];
+const hubs=['ml','reservoirs','quality','tuning','treatment','hydrology'].map((id,i)=>({
+  ...[...methods,...topics].find(t=>t.id===id)!,x:places[i][0],y:places[i][1]
+}));
+const nodes=works.map((w,i)=>{
+ const angle=i*2.399,d=46+(i%4)*26;
+ return {x:220+Math.sin(angle)*d*1.25,y:202+Math.cos(angle)*d,
+   ties:hubs.filter(t=>[...w.topicIds,...w.methodIds].includes(t.id))};
+});
 ---
-<Layout title={profile.name+' · Environment & Sustainability'} description="Milad Basirifard is a Ph.D. student at the University of Michigan with expertise in hydrological modeling, water resources and machine learning.">
- <div class="opening">
-   <div class="wrap hero">
-    <header class="intro">
-     <p class="kicker">Hydrology &amp; machine learning</p>
-     <h1>{first} <span>{last}<i aria-hidden="true">.</i></span></h1>
-     <p class="role">{profile.role}<br/><strong>{profile.institution}</strong></p>
-     <p class="lede">I use hydrology and machine learning to forecast floods, model reservoir operations and understand water quality.</p>
-     <div class="actions">
-      <a href="#watershed" class="btn">Follow the water <Icon size={18}/></a>
-      <a href={href('cv/')} class="arrow-link">View CV <Icon name="external" size={16}/></a>
-     </div>
-    </header>
-    <Atlas/>
+<Layout home title={profile.name+' · Hydrology & Machine Learning'} description="Milad Basirifard is a Ph.D. student at the University of Michigan with expertise in hydrological modeling, water resources and machine learning.">
+ <section class="chapter intro" aria-labelledby="name">
+  <h1 id="name"><span>{first}</span> {last}</h1>
+  <div class="frame">
+   <div class="identity">
+    <p>{profile.role}</p>
+    <a href={href('about/')}>{profile.institution} <Icon name="external" size={17}/></a>
    </div>
- </div>
- <Watershed/>
- <section class="feature" id="focus">
-  <div class="wrap">
-   <div class="spread">
-    <Plate project={lead} compact n={0} lazy/>
-    <div>
-     <p class="kicker">Research focus</p>
-     <h2><a href={href(projectURL(lead.slug))}>{lead.title}</a></h2>
-     <p>{lead.summary}</p>
-     <a class="arrow-link" href={href(projectURL(lead.slug))}>Explore this area <Icon/></a>
-     {lead.slug==='reservoir-releases' && <a class="arrow-link" href={href(projectURL(lead.slug)+'#experiment')}>Try the experiment <Icon/></a>}
-    </div>
-   </div>
-   <div class="more">{others.map(p=><a href={href(projectURL(p.slug))}><span class="kicker">{p.label}</span><h3>{p.title}</h3><Icon size={23}/></a>)}</div>
+   <p class="place-label"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 22Q4 13 4 9A8 8 0 0 1 20 9Q20 13 12 22Z"/><circle cx="12" cy="9" r="2.5"/></svg> {profile.location}</p>
   </div>
  </section>
- <section class="wrap section">
-  <div class="section-top"><h2>Selected publications</h2><div><a class="arrow-link" href={href('map/')}>Research map <Icon/></a> <a class="arrow-link" href={href('publications/')}>All publications <Icon/></a></div></div>
-  {recent.map(id=><Work work={record(id)} compact/>)}
+ <section class="chapter" id="focus" aria-labelledby="research-title">
+  <div class="frame">
+   <div class="copy">
+    <div class="eyebrow">Research areas</div>
+    <h2 id="research-title">Water systems</h2>
+    <div class="topics" role="group" aria-label="Explore expertise">
+     {projects.map((p,i)=><a class="pin" href={href(projectURL(p.slug))} data-id={p.slug}><span>0{i+1}</span>{p.label}</a>)}
+    </div>
+    <div id="reading" aria-live="polite">
+     {projects.map((p,i)=><div class="sheet" hidden={i!==0}>
+       <p>{p.contribution}</p>
+       <a class="go" href={href(projectURL(p.slug))}>Explore area <Icon size={18}/></a>
+     </div>)}
+    </div>
+   </div>
+  </div>
  </section>
+ <section class="chapter" id="watershed" aria-labelledby="lab-title">
+  <div class="frame">
+   <div class="copy">
+    <div class="eyebrow">Interactive model</div>
+    <h2 id="lab-title">Water lab</h2>
+    <p>How does a reservoir change the timing and size of a flood peak?</p>
+    <div class="pulse" hidden>
+     <svg aria-hidden="true" viewBox="0 0 194 105" fill="none" stroke-width="1.8">
+      <path d="M0 100H194" stroke="currentColor" opacity=".45"/>
+      <path d={curve(run,'inflow')} stroke="white" stroke-width="1" stroke-dasharray="3 3"/>
+      <path id="run-curve" d={curve(run,'outflow')} stroke="currentColor"/>
+     </svg>
+     <div class="tuner"><label for="retention">Storage time <output for="retention">6 h</output></label>
+      <input id="retention" type="range" min="1" max="24" step="1" value="6"/>
+      <span>Inflow</span> <span>Outflow</span>
+     </div>
+    </div>
+    <p id="routing-value" hidden></p>
+    <small>Illustrative, not research findings</small>
+    <a class="go" href={href('lab/')}>Open water lab <Icon size={18}/></a>
+   </div>
+  </div>
+ </section>
+ <section class="chapter" id="papers" aria-labelledby="pub-title">
+  <div class="frame">
+   <a class="constellation" aria-label={'Explore publications, topics and methods in the research map. '+hubs.map(t=>t.name).join(', ')} href={href('map/')}>
+    <svg viewBox="0 0 460 420" aria-hidden="true">
+     {nodes.map(n=>n.ties.map(t=><path d={`M${t.x} ${t.y}L${n.x} ${n.y}`} stroke="currentColor" stroke-width="1.3"/>))}
+     {nodes.map(n=><circle cx={n.x} cy={n.y} r="4" fill="white"/>)}
+     {hubs.map(t=><g transform={`translate(${t.x} ${t.y})`}>
+       <circle r="13" fill="#073345" stroke="currentColor"/><circle r="5" fill="currentColor"/>
+       <text y={t.y<100?-23:34} text-anchor="middle">{t.name+' '}</text>
+     </g>)}
+    </svg>
+   </a>
+   <div class="copy">
+    <div class="eyebrow">Selected work</div>
+    <h2 id="pub-title">Publications</h2>
+    <ul>{recent.map(id=><li><a href={href('publications/#'+id)}><span>{record(id).year}</span>{record(id).shortTitle}<Icon name="external" size={16}/></a></li>)}</ul>
+    <div class="actions">
+      <a class="go" href={href('publications/')}>All publications <Icon size={18}/></a>
+      <a class="go" href={href('map/')}>Research map <Icon size={18}/></a>
+    </div>
+   </div>
+  </div>
+ </section>
+ <section class="chapter" id="about" aria-labelledby="profile-title">
+  <div class="frame">
+   <div class="copy">
+    <div class="eyebrow">About me</div>
+    <h2 id="profile-title">From rivers<br/>to models</h2>
+    <p>I trained in civil and environmental engineering and worked on water systems as a consulting engineer. At the University of Michigan, I bring hydrology and machine learning together to forecast how rivers respond to change.</p>
+    <p>My experience also includes teaching hydrology and reviewing work for scientific journals.</p>
+    <div class="actions"><a class="go" href={href('about/')}>My background <Icon size={18}/></a><a class="go" href={href('cv/')}>View CV <Icon size={18}/></a></div>
+   </div>
+  </div>
+ </section>
+ <nav id="journey" aria-label="Journey">
+  <a class="scroll-hint" aria-label="Scroll to explore" href="#focus"><span><Icon name="up" size={18}/></span><b>Scroll to explore</b></a>
+  <div id="steps">
+   {steps.map(([id,name,d],i)=><a href={'#'+id} aria-current={!i?'step':undefined} aria-label={name}>
+    <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d={d}/></svg>
+    <span>{name}</span>
+   </a>)}
+  </div>
+  <div id="position" aria-hidden="true"><span>01</span><i></i>06</div>
+ </nav>
+ <div class="survey-points" hidden>
+  {projects.map((p,i)=><button type="button" data-pin={i} aria-label={`0${i+1} ${p.label}`} aria-pressed={i===0?'true':'false'}><span>0{i+1}</span></button>)}
+ </div>
 </Layout>
-<style>
-.opening{overflow:clip}
-.hero{display:grid;grid-template-columns:40fr 60fr;align-items:center;gap:4%;padding-block:clamp(36px,4.9vh,72px) clamp(30px,4vh,60px)}
-.intro{position:relative;z-index:1}
-.kicker:before{content:'';display:inline-block;width:31px;height:2px;background:currentColor}
-h1{font:440 clamp(70px,7.6vw,126px)/.91 var(--serif);letter-spacing:-.051em;margin:32px 0 27px -.05em}
-h1 span{display:block;color:var(--water)}i{font-style:normal;color:var(--copper);margin-left:.025em}
-.role{font-size:clamp(16px,1.33vw,21px);font-weight:540;line-height:1.38;letter-spacing:-.02em}
-.role strong{font-weight:560;color:var(--water)}
-.lede{font-size:clamp(17px,1.33vw,21px);line-height:1.52;max-width:39ch;margin:17px 0 30px;color:var(--mute);text-wrap:pretty}
-.actions{display:flex;gap:clamp(22px,2.5vw,44px);align-items:center}
-.actions .arrow-link{border-bottom:1px solid var(--line)}
-.section-top,.section-top>div:last-child{display:flex;align-items:center}
-.section,.feature{padding-block:clamp(54px,6.6vw,110px)}
-.section-top{flex-wrap:wrap;justify-content:space-between;gap:12px;margin-bottom:36px}
-.section-top>div:last-child{gap:24px}
-.section-top h2{margin-top:16px}
-.more,.spread{display:grid;gap:5%}
-.more a{border-top:1px solid var(--line);padding-top:22px;position:relative;text-decoration:none}
-.more a:hover{border-color:var(--copper)}
-.more h3{margin:17px 0 12px;font-size:clamp(24px,2.05vw,34px);text-wrap:pretty}
-.more :global(svg){position:absolute;right:0;top:24px}
-.feature{border-block:1px solid var(--line);background:var(--wash)}
-.spread{grid-template-columns:1.1fr 1fr;align-items:center;gap:7%}
-.spread h2{margin:24px 0 16px;font-size:clamp(34px,3.4vw,53px)}
-h2 a{color:inherit;text-decoration:none}
-h2 a:hover{color:var(--copper)}
-.spread .arrow-link{margin:16px 22px 0 0}
-.more{grid-template-columns:1fr 1fr;margin-top:54px}
-@media(max-width:925px){
- .hero{grid-template-columns:minmax(0,1fr);gap:26px}
- .hero{padding:46px 0 16px}
- h1{font-size:clamp(65px,11vw,94px);margin:20px 0}h1 span{display:inline;margin-left:.065em}
- .role{font-size:18px}.lede{max-width:55ch;margin:12px 0 20px}
- .spread{grid-template-columns:auto;gap:34px}
-}
-@media(max-width:610px){
- .hero{padding:37px 0 10px;gap:28px}
- h1{font-size:clamp(58px,17.3vw,82px);margin:18px 0 17px}h1 span{display:block;margin-left:0}
- .role{font-size:clamp(14px,3.9vw,17px)}.lede{font-size:16px;line-height:1.45;margin:11px 0 18px}
- .kicker{font-size:10.5px}.kicker:before{width:23px}
- .actions .arrow-link{font-size:15px}.actions{gap:17px}.actions .btn{padding:13px 12px;font-size:14px}
- .more{grid-template-columns:1fr;gap:26px;margin-top:30px}
- .section-top{margin-bottom:20px}
- .section-top>div:last-child{column-gap:20px;flex-wrap:wrap}
- .section-top .arrow-link{font-size:14px}
-}
-</style>
