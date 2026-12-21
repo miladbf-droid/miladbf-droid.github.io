@@ -4,6 +4,25 @@
   --edge: color-mix(in srgb, var(--ink) 29%, var(--paper));
   padding-bottom: clamp(3rem,7vw,6rem);
 }
+/* Reserve the graph footprint before D3 loads. Without JavaScript the
+   complete linked index remains immediately below the introduction. */
+@media screen {
+  html[data-js] #interactive-map[hidden] {
+    display:block!important;
+    visibility:hidden;
+  }
+  html[data-js] #interactive-map[hidden] .map-key,
+  html[data-js] #interactive-map[hidden] .map-surface {visibility:visible}
+  html[data-js] #interactive-map[hidden] .map-surface::before {
+    content:'Mapping research connections…';
+    position:absolute;
+    inset:0;
+    display:grid;
+    place-items:center;
+    font:500 .85rem var(--mono);
+    color:var(--map-label);
+  }
+}
 .network .map-head {display:flex; align-items:flex-end; justify-content:space-between; gap:2rem; padding-block:clamp(2.3rem,5.5vw,5.5rem) 2rem}
 .map-head h1 {font-size:clamp(2.6rem,5.5vw,5.4rem); letter-spacing:-.055em; line-height:1}
 .map-head p {max-width:43ch; font:400 1rem/1.55 var(--sans); color:var(--map-label)}
