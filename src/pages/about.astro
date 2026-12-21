@@ -1,0 +1,137 @@
+---
+import Layout from '../components/Layout.astro'
+import ProfileEntries from '../components/ProfileEntries.astro'
+import ProfileShore from '../components/ProfileShore.astro'
+import Icon from '../components/Icon.astro'
+import { community, education, employment, profile, research, reviewing, skills, teaching } from '../data/profile'
+import { projectURL } from '../data/projects'
+import { href } from '../lib/urls'
+
+const reviewLink = profile.links.find(item => item.label === 'Web of Science')?.url
+---
+
+<Layout title="About" description={`${profile.name} studies hydrology and machine learning at the ${profile.institution}. Explore academic training, teaching and service.`}>
+  <div class="wrap">
+    <header class="page-head about">
+      <div class="start">
+        <p class="kicker">About</p>
+        <h1>{profile.name}</h1>
+        <p class="lead">I’m a {profile.role.replace('Student', 'student')} at the {profile.institution}. My work connects hydrology, machine learning and <a href={href(projectURL('flood-forecasting'))}>flood forecasting</a>.</p>
+      </div>
+      <div class:list={['picture', { engraving: !profile.portrait }]}>
+        {profile.portrait
+          ? <img src={href(profile.portrait)} alt={`Portrait of ${profile.name}`} width="450" height="540"/>
+          : <ProfileShore/>}
+      </div>
+      <div class="story">
+        <p>I trained in civil and environmental engineering. My early work in coastal water quality taught me to compare what a model predicts with what we can measure in the field.</p>
+        <p>As a consulting engineer, I worked on rivers, watersheds and <a href={href(projectURL('reservoir-releases'))}>reservoir operations</a>. That experience drew me to questions about how water moves through systems that people manage.</p>
+        <p>My doctoral training at the University of Oklahoma and the University of Michigan brings together that engineering background and my interest in machine learning.</p>
+        <div class="actions">
+          <a class="btn" href={href('cv/')}>View CV <Icon name="file" size={18}/></a>
+          <a class="arrow-link" href="#contact">Get in touch <Icon/></a>
+        </div>
+      </div>
+    </header>
+    <section id="education">
+      <h2>Education</h2>
+      <ProfileEntries entries={education} summary/>
+    </section>
+    <section id="experience">
+      <h2>Research and practice</h2>
+      <ProfileEntries entries={[...research, ...employment]} summary/>
+    </section>
+    <section id="teaching">
+      <h2>Teaching</h2>
+      <div>
+        <h3>{teaching.role}</h3>
+        <p class="place">{teaching.institution}</p>
+        <p>I held weekly office hours and graded assignments and exams for two courses.</p>
+        <dl class="courses">
+          {teaching.courses.map(({title, period}) => <><dt>{title}</dt><dd>{period}</dd></>)}
+        </dl>
+      </div>
+    </section>
+    <section id="service">
+      <h2>Academic service</h2>
+      <div>
+        <h3>{reviewing.title}</h3>
+        <p class="place">{reviewing.period}</p>
+        <p>{reviewing.description} <a href={reviewLink}>{reviewing.record}</a></p>
+        <a class="arrow-link" href={href('cv/#service')}>Selected journals <Icon/></a>
+      </div>
+    </section>
+    <section id="community">
+      <h2>Community service</h2>
+      <ProfileEntries entries={community}/>
+    </section>
+    <section id="skills">
+      <h2>Methods and tools</h2>
+      <dl class="tools">
+        {skills.map(({group, tools}) => <><dt>{group}</dt><dd>{tools}</dd></>)}
+      </dl>
+    </section>
+  </div>
+</Layout>
+
+<style>
+  .about {
+    display: grid;
+    grid-template-columns: 1.48fr 1fr;
+    align-items: center;
+    column-gap: clamp(2.4rem, 6vw, 6rem);
+    padding-bottom: clamp(3rem, 7vw, 6rem);
+  }
+  .start { align-self: end; }
+  .story { align-self: start; }
+  .lead {
+    font: 430 clamp(1.55rem, 2.22vw, 2.05rem)/1.3 var(--serif);
+    letter-spacing: -.018em;
+    margin: 1.45rem 0 .3rem;
+    text-wrap: pretty;
+  }
+  .picture { grid-column: 2; grid-row: 1 / 3; }
+  .picture img { width: 100%; height: auto; aspect-ratio: 5 / 6; object-fit: contain; }
+  .story p { font-size: 1.06rem; margin-top: 1em; }
+  .actions { margin-top: 1.7rem; display: flex; align-items: center; gap: 1.6rem; flex-wrap: wrap; }
+  section {
+    padding: clamp(2.3rem, 5vw, 4.1rem) 0;
+    display: grid;
+    grid-template-columns: 1fr 2.2fr;
+    gap: 2rem;
+    border-top: 1px solid var(--line);
+  }
+  h2 { font-size: clamp(1.9rem, 3.1vw, 2.75rem); }
+  h3 { font: 570 1.12rem/1.35 var(--sans); letter-spacing: -.015em; }
+  section p { margin-top: .55em; }
+  .place { color: var(--water); margin-top: .25em; }
+  section .arrow-link { margin-top: .4rem; }
+  dl { display: grid; gap: .65em 1.5em; grid-template-columns: auto 1fr; }
+  .courses { margin-top: 1.2em; }
+  .courses dd { text-align: right; font: .83rem/1.65 var(--mono); color: var(--water); }
+  dt { font-weight: 550; }
+  @media (min-width: 761px) and (max-width: 1050px) {
+    .picture { grid-row: 1; }
+    .story { grid-column: 1 / -1; max-width: 75ch; }
+    section { grid-template-columns: 1fr 2.6fr; }
+    .tools { grid-template-columns: auto; gap: .12em; }
+    .tools dt:not(:first-child) { margin-top: .75em; }
+  }
+  @media (max-width: 760px) {
+    .about { display: block; }
+    .picture { width: min(72%, 270px); margin: 1.8rem auto; }
+    .engraving { width: min(54%, 190px); }
+    section { grid-template-columns: 1fr; gap: 1.3rem; }
+    dl { grid-template-columns: 1fr; gap: .12em; }
+    dt:not(:first-child) { margin-top: .75em; }
+    .courses dd { text-align: left; }
+    h3 { font-size: 1.06rem; }
+  }
+  @media screen and (max-width: 340px) {
+    h1 { font-size: 12.5vw; }
+  }
+  @media print {
+    .actions, .arrow-link { display: none; }
+    section { break-inside: avoid; }
+  }
+</style>

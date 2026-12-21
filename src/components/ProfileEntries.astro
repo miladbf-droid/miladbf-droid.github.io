@@ -1,0 +1,48 @@
+---
+import type { Entry } from '../data/profile'
+interface Props {
+  entries: Entry[]
+  summary?: boolean
+}
+const { entries, summary = false } = Astro.props
+---
+
+<ul class="entries" role="list">
+  {entries.map(entry => (
+    <li>
+      <div class="row">
+        <h3>{entry.title}</h3>
+        <span>{entry.period}</span>
+      </div>
+      {entry.institution && <p class="institution">{entry.institution}</p>}
+      {!summary && entry.advisor && <p>Advisor · {entry.advisor}</p>}
+      {!summary && entry.description && <p>{entry.description}</p>}
+    </li>
+  ))}
+</ul>
+
+<style>
+  .entries { list-style: none; padding: 0; margin: 0; }
+  li { break-inside: avoid; }
+  li + li { margin-top: 1.4rem; }
+  .row { display: flex; gap: 1rem; justify-content: space-between; align-items: baseline; }
+  h3 { font: 570 1.12rem/1.35 var(--sans); letter-spacing: -.015em; margin: 0; }
+  .row span {
+    flex: none; max-width: 16em; text-align: right; text-wrap: balance;
+    font: 400 .83rem/1.5 var(--mono); color: var(--water);
+  }
+  p { margin: .25rem 0 0; font-size: 1rem; line-height: 1.55; max-width: 78ch; }
+  .institution { color: var(--water); }
+  @media screen and (max-width: 700px) {
+    .row { flex-direction: column-reverse; gap: .25rem; }
+    .row span { text-align: left; max-width: none; text-wrap: wrap; }
+    h3 { font-size: 1.06rem; }
+  }
+  @media print {
+    li + li { margin-top: 7pt; }
+    h3 { font: 600 10.5pt/1.25 var(--sans); }
+    .row { gap: 6pt; }
+    .row span { max-width: none; font: 400 8.6pt/1.25 var(--sans); }
+    p { max-width: none; margin: 1pt 0 0; font: inherit; }
+  }
+</style>

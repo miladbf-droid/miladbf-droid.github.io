@@ -1,0 +1,59 @@
+---
+import { works, authorLine, publicationLine, link, me, type Work } from '../data/works'
+import { href } from '../lib/urls'
+interface Props {
+  type: Work['type']
+}
+const { type } = Astro.props
+const records = works.filter(item => item.type === type)
+---
+
+<ol class:list={['citations', { single: records.length === 1 }]}>
+  {records.map(item => {
+    const [before, after] = authorLine(item).split(me)
+    const tail = publicationLine(item).slice(item.venue.length)
+    const destination = link(item)
+    return (
+      <li>
+        {before}{after !== undefined && <><strong>{me}</strong>{after}{' '}</>}
+        {item.year && `(${item.year}). `}{item.title}. <em>{item.venue}</em><span class:list={{ isbn: item.type === 'Book' }}>{tail}.</span>
+        {' '}<span class="links">
+          {destination && <a class="source" href={destination}>{item.doi
+            ? <><span class="small">Open {item.type.toLowerCase()} <span class="sr-only">{item.title}</span><span aria-hidden="true">↗</span></span><span class="doi">doi:{item.doi}</span></>
+            : 'AGU session'}</a>}
+          <a class="record noprint" href={href(`publications/#${item.id}`)} aria-label={`View entry for ${item.title}`}>View entry <span aria-hidden="true">→</span></a>
+        </span>
+      </li>
+    )
+  })}
+</ol>
+
+<style>
+  .citations {
+    padding: 0 0 0 1.5em;
+    margin: 0;
+    font: 420 1.17rem/1.48 var(--serif);
+  }
+  .citations.single { list-style: none; padding: 0; }
+  li { break-inside: avoid; }
+  li::marker { font: .84em var(--mono); color: var(--water); }
+  li + li { margin-top: 1.25em; }
+  .source, .record { color: var(--water); text-decoration: underline; text-underline-offset: .2em; }
+  .small { display: none; }
+  .source, .record { font: 450 .84em/1.4 var(--sans); }
+  a:hover { color: var(--copper); }
+  @media screen {
+    .links { display: flex; flex-wrap: wrap; gap: 0 1rem; margin-top: .14em; }
+    .links a { padding-block: .25em; }
+  }
+  @media screen and (max-width: 560px) {
+    .small { display: inline; }
+    .doi { display: none; }
+  }
+  @media print {
+    .citations { font: 420 11.5pt/1.34 var(--serif); }
+    li + li { margin-top: 8pt; }
+    .source { font: 400 9pt/1.3 var(--sans); text-decoration: none; }
+    .source, .isbn { white-space: nowrap; }
+  }
+</style>

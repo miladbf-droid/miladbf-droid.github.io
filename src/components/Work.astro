@@ -1,0 +1,166 @@
+---
+import { bibtex, citation, link, me, publicationLine, type Work } from '../data/works';
+import { projectURL } from '../data/projects';
+import { href } from '../lib/urls';
+
+interface Props { work: Work; compact?: boolean }
+const { work, compact = false } = Astro.props;
+const { id, title, type, year, doi, project, open } = work;
+const external = link(work);
+const bibliographic = href(`publications/#${id}`);
+const destination = external ?? (compact ? bibliographic : undefined);
+const topic = work.topics.slice(0,2).join(' · ');
+const heading = `work-title-${id}`;
+const authors = work.authors;
+const category = type === 'Article' ? 'Journal article' : type;
+const venue = type === 'In preparation' ? '' : compact ? work.venue : publicationLine(work);
+---
+
+<article class:list={['work', { compact }]} id={compact ? undefined : id}
+  data-work={id} data-type={type} data-year={year} data-search={compact ? undefined : work.topics.join(' ')}
+  aria-labelledby={heading}>
+  <div class="work-main">
+    {compact ? <div class="digest">
+      <p class="source"><span class="kind">{year} · {category}</span></p>
+      <h3 id={heading}><a href={destination}>{venue}{type==='Conference' && work.detail && work.venue==='AGU Annual Meeting' && ' · '+work.detail.split('. ').at(-1)}</a></h3>
+      <p class="authors">{topic}</p>
+    </div> : <>
+    <p class="source">
+      <span class="kind">{category}</span>
+      {venue && <span class="venue">{venue}</span>}
+    </p>
+    <h3 id={heading}>
+      {destination ? <a href={destination}>{title}</a> : title}
+    </h3>
+    {authors.length > 0 && <p class="authors">{authors.map((name, i) => (
+      <><span>{i > 0 && i === authors.length - 1 && '& '}{name === me ? <strong>{name}</strong> : name}{i < authors.length - 1 && ','}</span>{' '}</>
+    ))}</p>}
+    {(external || project || open) &&
+      <div class="resources">
+        {external && <a href={external} aria-label={`${doi ? 'DOI' : 'AGU session'} for ${title}`}>
+          {doi ? 'DOI' : 'AGU session'} <span aria-hidden="true">↗</span>
+        </a>}
+        {open && <a href={open} aria-label={`Full text of ${title}`}>Full text <span aria-hidden="true">↗</span></a>}
+        {project && <a href={href(projectURL(project))} aria-label={`Research area for ${title}`}>Research area <span aria-hidden="true">→</span></a>}
+      </div>}
+    </>}
+    </div>
+    {compact ? (
+      <a class="compact-link" href={bibliographic} aria-label={`View record · ${venue}, ${year} (${id})`}>View record <span aria-hidden="true">→</span></a>
+    ) : (
+      <>
+      <div class="tools">
+        <button type="button" data-copy-citation aria-label={`Copy citation for ${title}`}>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="6" width="10" height="12" rx="1"/><path d="M4 14H3V2h10v1"/></svg>
+          <span>Copy citation</span>
+        </button>
+        <span class="sr-only" role="status" data-copy-status></span>
+        {bibtex(work) && <a href={href(`bib/${id}.bib`)} download={`${id}.bib`} aria-label={`Download BibTeX for ${title}`}>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>
+          BibTeX
+        </a>}
+      </div>
+      <div class="manual" data-copy-fallback hidden>
+        <label>Automatic copying is unavailable. Select and copy this citation.
+          <textarea rows="5" readonly>{citation(work)}</textarea>
+        </label>
+        <button type="button" data-close-citation>Close</button>
+      </div>
+      </>
+    )}
+</article>
+
+<style>
+  .work {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: .5rem clamp(1.2rem, 4.5vw, 5.5rem);
+    align-items: start;
+    padding: 1.65rem 0 1.25rem;
+    scroll-margin-top: 6rem;
+    border-top: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+  .work:target {
+    background-color: color-mix(in srgb, var(--line) 24%, transparent);
+    outline: 8px solid color-mix(in srgb, var(--line) 24%, transparent);
+  }
+  .work [hidden], .work[hidden] { display: none; }
+  .work-main { max-width: 50rem; }
+  .work p { margin: 0; line-height: 1.55; font-family: var(--sans); }
+  .work .source { display: flex; align-items: baseline; flex-wrap: wrap; gap: .2rem 1rem; }
+  .kind {
+    font: 500 .725rem/1.5 var(--mono);
+    color: var(--copper);
+    letter-spacing: .065em;
+    text-transform: uppercase;
+  }
+  .venue { font-size: .88rem; font-weight: 500; color: var(--water); }
+  .work h3 {
+    margin: .6rem 0 .4rem;
+    font: 500 clamp(1.35rem, 2vw, 1.54rem)/1.18 var(--serif);
+    letter-spacing: -.018em;
+    text-wrap: balance;
+  }
+  .work h3 a { text-decoration: none; color: inherit; }
+  .work h3 a:hover, .work h3 a:focus-visible {
+    color: var(--water);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: .16em;
+  }
+  .authors { color: #435a60; font-size: .96rem; text-wrap: balance; }
+  .authors span { display: inline-block; max-width: 100%; }
+  .authors strong { color: var(--ink); font-weight: 650; }
+  .tools, .resources { display: flex; align-items: flex-start; flex-wrap: wrap; column-gap: 1.35rem; }
+  .resources { margin-top: .35rem; }
+  .tools { flex-direction: column; width: 8.2rem; margin-top: .8rem; }
+  .tools svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.5; }
+  .tools a, .resources a, .compact-link, .work button {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    min-height: 44px;
+    border: 0;
+    padding: .3rem 0;
+    background: transparent;
+    font: 550 .9rem/1.2 var(--sans);
+    text-decoration: none;
+    cursor: pointer;
+    color: var(--water);
+  }
+  .tools a:hover, .resources a:hover, .compact-link:hover, .work button:hover {
+    color: var(--copper);
+    text-decoration: underline;
+    text-underline-offset: .26em;
+  }
+  .manual { grid-column: 1/-1; margin-top: .5rem; font: .95rem/1.5 var(--sans); }
+  .manual textarea {
+    display: block;
+    margin-top: .75rem;
+    width: 100%;
+    padding: .6rem;
+    border: 1px solid var(--water);
+    font: 1rem/1.45 var(--sans);
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .compact { padding: 1.7rem 0; align-items: center; }
+  @media (scripting: none) {
+    .work [data-copy-citation] { display: none; }
+  }
+  @media (max-width: 880px) {
+    .work { grid-template-columns: minmax(0, 1fr); row-gap: 0; padding: 1.35rem 0 1rem; }
+    .resources, .tools { column-gap: 1.05rem; }
+    .tools { flex-direction: row; width: auto; margin: 0; }
+    .work .source { flex-direction: column; }
+    .compact-link { width: max-content; max-width: 100%; }
+    .work h3 { margin: .55rem 0; font-size: 1.38rem; }
+  }
+  @media print {
+    .work { display: block; break-inside: avoid; padding: .8rem 0; }
+    .tools, .resources, .compact-link, .manual { display: none; }
+    .work h3 { font-size: 15pt; }
+    .work h3 a[href^="https://doi.org"]::after { display: block; content: attr(href); font: 9pt var(--sans); }
+  }
+</style>

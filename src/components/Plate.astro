@@ -1,0 +1,15 @@
+---
+import {href} from '../lib/urls';
+import type {Project} from '../data/projects';
+interface Props { project:Project; compact?:boolean; lazy?:boolean; n:number }
+const {project:p,compact=false,lazy=false,n}=Astro.props;
+---
+<figure>
+ <img width="600" height="348" src={href((p.slug==='reservoir-releases'?'dam':p.slug)+'.svg')} alt={compact?'':p.label+' · Conceptual illustration'} loading={lazy?'lazy':'eager'} fetchpriority={lazy?'auto':'high'}/>
+ {!compact&&<figcaption><span>Fig. 0{n+2} · Conceptual illustration</span>{p.caption}</figcaption>}
+</figure>
+<style>
+img{width:100%;height:auto}
+figcaption{color:#3a565d;font-size:15px;max-width:60ch;line-height:1.45;margin-top:16px}
+span{display:block;font:500 11px/1.4 var(--mono);text-transform:uppercase;color:var(--copper);letter-spacing:.07em;margin-bottom:5px}
+</style>

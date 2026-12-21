@@ -1,0 +1,41 @@
+{
+  "name": "milad-basirifard",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "dev": "astro dev",
+    "build": "astro build && node scripts/exports.mjs",
+    "preview": "astro preview",
+    "check": "astro check",
+    "test:browser": "node tests/browser.mjs",
+    "art": "node scripts/terrain.mjs && node scripts/plates.mjs",
+    "prebuild": "npm run art",
+    "predev": "npm run art"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/miladbf-droid/miladbf-droid.github.io.git"
+  },
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/ibm-plex-sans": "^5.3.1",
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "astro": "^7.5.2"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@axe-core/playwright": "^4.14.1",
+    "@types/node": "^24.19.5",
+    "d3-contour": "^4.0.3",
+    "playwright": "^1.66.1",
+    "simplify-js": "^1.2.4",
+    "typescript": "^5.9.3"
+  },
+  "private": true,
+  "overrides": {
+    "css-what": "8.1.0"
+  }
+}
