@@ -41,6 +41,11 @@ async function crawl(){
      for(const im of document.images){im.loading='eager';await im.decode()}
      await document.fonts.ready;
      return {
+       graph:JSON.parse(document.querySelector('script[type="application/ld+json"]')?.textContent||'{}')['@graph'],
+       verification:document.querySelector('meta[name="google-site-verification"]')?.content,
+       siteName:document.querySelector('meta[property="og:site_name"]')?.content,
+       robots:document.querySelector('meta[name="robots"]')?.content,
+       heading:document.querySelector('h1')?.textContent?.trim().replace(/\s+/g,' '),
        title:document.title,canonical:document.querySelector('link[rel="canonical"]')?.href,
        ids:[...document.querySelectorAll('[id]')].map(el=>el.id),
        targets:[...document.querySelectorAll('a[href],link[rel="icon"],link[rel="preload"]')].map(a=>a.href),
@@ -49,7 +54,29 @@ async function crawl(){
    });
    assert.equal(data.ids.length,new Set(data.ids).size,u+' duplicate id');
    assert.equal(data.social,site+base+(u.startsWith(url+'research/')?'social-water.png':'social.png'));
-   if(u!==url+'404.html')assert.equal(data.canonical,u.replace(url,site+base));
+   if(u===url+'404.html'){
+     assert.equal(data.robots,'noindex');
+     assert.equal(data.graph,undefined);
+   }else{
+     assert.equal(data.canonical,u.replace(url,site+base));
+     assert.doesNotMatch(data.robots||'',/noindex|none/i);
+     const person=data.graph.find(item=>item['@type']==='Person');
+     const website=data.graph.find(item=>item['@type']==='WebSite');
+     if(u===url)assert.match(data.verification,/^[a-zA-Z0-9_-]+$/);
+     assert.equal(website.url,site+base);
+     assert.equal(website.name,person.name);
+     assert.equal(website.name,data.siteName);
+     assert.equal(website.publisher['@id'],person['@id']);
+     assert.ok(person.sameAs.some(link=>link.startsWith('https://seas.umich.edu/')));
+     if(u===url||u===url+'about/'){
+       const page=data.graph.find(item=>item['@type']===(u===url?'WebPage':'ProfilePage'));
+       assert.equal(page.mainEntity['@id'],person['@id']);
+       assert.equal(page.isPartOf['@id'],website['@id']);
+       assert.equal(page.url,data.canonical);
+       assert.equal(person.name,data.heading);
+       assert.ok(data.title.includes(person.name));
+     }
+   }
    data.ids.forEach(id=>ids.add(u+'#'+id));
    data.targets.filter(h=>h.startsWith('http://127.0.0.1')).forEach(h=>targets.add(h));
    await audit(p);

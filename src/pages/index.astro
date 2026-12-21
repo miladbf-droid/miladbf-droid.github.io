@@ -27,7 +27,8 @@ const nodes=works.map((w,i)=>{
    ties:hubs.filter(t=>[...w.topicIds,...w.methodIds].includes(t.id))};
 });
 ---
-<Layout home title={profile.name+' · Hydrology & Machine Learning'} description="Milad Basirifard is a Ph.D. student at the University of Michigan with expertise in hydrological modeling, water resources and machine learning.">
+<Layout home title={profile.name+' · Hydrology & Machine Learning'}
+ description={`${profile.name} is a Ph.D. student at the ${profile.institution} with expertise in hydrological modeling, water resources and machine learning.`}>
  <section class="chapter intro" aria-labelledby="name">
   <h1 id="name"><span>{first}</span> {last}</h1>
   <div class="frame">

@@ -32,13 +32,29 @@ const search=[
  ['Contact','Profile','#contact',profile.email],
  ...works.map(w=>[w.title,w.type,'publications/#'+w.id,citation(w)+' '+w.topics.join(' ')]),
 ];
-const person={'@type':'Person','@id':absolute('#person'),name:profile.name,url:absolute(),jobTitle:profile.role,affiliation:{'@type':'CollegeOrUniversity',name:profile.institution},sameAs:profile.links.map(l=>l.url)};
+// One identity across the homepage, academic profile and article bylines.
+const owner={'@id':absolute('#person')};
+const webID={'@id':absolute('#website')};
+const person={
+  '@type':'Person', ...owner, name:profile.name, url:absolute(), jobTitle:profile.role,
+  affiliation:{'@type':'CollegeOrUniversity',name:profile.institution},
+  sameAs:[profile.universityProfile,...profile.links.map(l=>l.url)],
+};
+const website={'@type':'WebSite',...webID,name:profile.name,url:absolute(),publisher:owner,inLanguage:'en'};
+const page={
+  '@type':here('about/')?'ProfilePage':'WebPage','@id':canonical+'#webpage',
+  url:canonical,name:fullTitle,description,inLanguage:'en',isPartOf:webID,mainEntity:owner,
+};
 const articles=works.filter(w=>w.type==='Article').map(w=>({
  '@type':'ScholarlyArticle',name:w.title,headline:w.title,url:'https://doi.org/'+w.doi,identifier:w.doi,
  datePublished:String(w.year),isPartOf:{'@type':'Periodical',name:w.venue},
- author:w.authors.map(name=>name===me?{'@id':person['@id']}:{'@type':'Person',name})
+ author:w.authors.map(name=>name===me?owner:{'@type':'Person',name})
 }));
-const json={'@context':'https://schema.org','@graph':[person,...here('publications/')?articles:[]]};
+const json={'@context':'https://schema.org','@graph':[
+  person,website,
+  ...(home||here('about/')?[page]:[]),
+  ...(here('publications/')?articles:[]),
+]};
 ---
 <!doctype html>
 <html lang="en">
@@ -71,6 +87,8 @@ const json={'@context':'https://schema.org','@graph':[person,...here('publicatio
   {missing?<meta name="robots" content="noindex"/>:<link rel="canonical" href={canonical}/>}
   <link rel="icon" type="image/svg+xml" href={href('favicon.svg')}/>
   {(home?[plex]:[news,plex]).map(url=><link rel="preload" href={url} as="font" type="font/woff2" crossorigin="anonymous"/>)}
+  {home && <meta name="google-site-verification" content="SBTywsyNYgWoPwdqYks2eh_hWP3rdGhMCcuFjmPFFSs"/>}
+  <meta property="og:site_name" content={profile.name}/>
   <meta property="og:url" content={canonical}/>
   <meta property="og:title" content={fullTitle}/>
   <meta property="og:type" content="website"/>
@@ -78,7 +96,7 @@ const json={'@context':'https://schema.org','@graph':[person,...here('publicatio
   <meta property="og:image" content={absolute(here('research/')?'social-water.png':'social.png')}/>
   <meta property="og:image:alt" content={profile.name+(here('research/')?' · Conceptual watershed':' · Water resources and machine learning')}/>
   <meta name="twitter:card" content="summary_large_image"/>
-  <script is:inline type="application/ld+json" set:html={JSON.stringify(json).replaceAll('<','\\u003c')}/>
+  {!missing && <script is:inline type="application/ld+json" set:html={JSON.stringify(json).replaceAll('<','\\u003c')}/>}
 </head>
 <body id="top" data-page={home?'home':'reading'} data-camera={camera}>
 <Watershed/>
