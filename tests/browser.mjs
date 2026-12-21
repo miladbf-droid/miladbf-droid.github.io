@@ -19,7 +19,7 @@ const errors=[];
 async function open(options={}) {
   const context=await browser.newContext({permissions:['clipboard-read','clipboard-write'],...options});
   const page=await context.newPage();
-  page.setDefaultTimeout(7000);
+  page.setDefaultTimeout(12000);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
   page.on('response',r=>{if(r.status()>=400)errors.push(r.url())});
@@ -30,7 +30,9 @@ async function audit(p){
  for(const v of violations) errors.push([p.url(),v.id,v.nodes.map(n=>[n.target,n.failureSummary]).slice(0,2)]);
 }
 async function crawl(){
- const p=await open();
+ // Keep all six chapters in the accessibility tree during the full crawl.
+ // The separate desktop journey test also audits the moving view.
+ const p=await open({reducedMotion:'reduce'});
  const targets=new Set(),ids=new Set();
  for (const u of [...pageURLs,url+'404.html']) {
    await p.setViewportSize({width:1440,height:900});
@@ -84,6 +86,7 @@ async function crawl(){
 async function atlasAndNavigation(p,narrow){
  await p.goto(url);
  await waitForChapter(p,'top');
+ if(!narrow) await audit(p);
  await p.keyboard.press('Tab');
  assert.ok(await p.locator('.skip:focus-visible').count());
  await p.keyboard.press('Enter');

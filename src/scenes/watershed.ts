@@ -48,10 +48,17 @@ const features=[new Vector3(.31,1.54,1.53),new Vector3(-.44,1.32,-4.2),new Vecto
 // Let the first HTML paint and input events run between CPU-intensive setup steps.
 const yieldFrame=()=>new Promise<void>(resolve=>setTimeout(resolve,0));
 export async function createWatershed(host:HTMLElement){
- const mobile=matchMedia('(max-width:720px), (pointer:coarse)').matches;
+ const handheld=matchMedia('(max-width:720px), (pointer:coarse)').matches;
  const canvas=document.createElement('canvas');
- const context=canvas.getContext('webgl2',{antialias:!mobile,alpha:false,powerPreference:mobile?'low-power':'default'});
+ const context=canvas.getContext('webgl2',{antialias:!handheld,alpha:false,powerPreference:handheld?'low-power':'default'});
  if(!context)throw Error('No WebGL 2');
+ // A software WebGL context may be available even without a GPU. Keep the
+ // same camera path and shader effects with a smaller mesh and pixel budget.
+ const info=context.getExtension('WEBGL_debug_renderer_info');
+ const software=!!info && /swiftshader|llvmpipe|softpipe|software rasterizer|basic render driver/i.test(
+   context.getParameter(info.UNMASKED_RENDERER_WEBGL));
+ const mobile=handheld||software;
+ const pixels=software?290000:mobile?725000:1660000;
  const renderer=new WebGLRenderer({canvas,context});
  const scene=new Scene(),camera=new PerspectiveCamera(52,1,.035,130);
  await yieldFrame();
@@ -76,7 +83,7 @@ export async function createWatershed(host:HTMLElement){
  function invalidate(){dirty=true;queue()}
  function resize(){
    width=Math.max(1,host.clientWidth);height=Math.max(1,host.clientHeight);
-   renderer.setPixelRatio(Math.min(devicePixelRatio||1,mobile?1.4:1.5,Math.sqrt((mobile?725000:1660000)/(width*height))));
+   renderer.setPixelRatio(Math.min(devicePixelRatio||1,mobile?1.4:1.5,Math.sqrt(pixels/(width*height))));
    renderer.setSize(width,height,false);
    camera.aspect=width/height;invalidate();
  }
@@ -84,9 +91,13 @@ export async function createWatershed(host:HTMLElement){
   frame=0;
   if(destroyed||document.hidden)return;
   const moving=tilt.distanceToSquared(pointer)>.00005||(target<0?focusAmount>.01:target!==focus||focusAmount<.99);
-  if(!dirty&&!moving&&time-prev<(mobile?49:32)){if(!paused)queue();return}
+  if(!dirty&&!moving&&time-prev<(software?83:mobile?49:32)){if(!paused)queue();return}
   dirty=false;
-  const delta=Math.max(0,Math.min(65,time-prev));prev=time;
+  // Interpolate by elapsed time, so a slow frame cannot strand the controls
+  // between camera targets. Discard long gaps after a backgrounded tab.
+  const elapsed=prev?time-prev:16.67;
+  const ticks=Math.max(.25,Math.min(15,elapsed/16.67));
+  const delta=Math.max(0,Math.min(65,elapsed));prev=time;
   const p=progress;
   const u=state.phase.value;
   u.y=p;
@@ -104,13 +115,16 @@ export async function createWatershed(host:HTMLElement){
   look.x+=tall*(.86*lab+.94*research);
   look.y-=tall*(1.31*lab+.75*research+.51*smooth(p,3.72,4)*(1-smooth(p,4,4.75)));
   if(focus!==target&&focusAmount<.02)focus=target;
-  focusAmount=mix(focusAmount,target===focus&&focus>=0?1:0,.19);
+  const strength=target===focus&&focus>=0?1:0;
+  focusAmount=mix(focusAmount,strength,1-Math.pow(.81,ticks));
+  if(Math.abs(focusAmount-strength)<.003)focusAmount=strength;
   if(focus>=0){
    point.copy(features[focus]);
    look.lerp(point,focusAmount*research*.16);
    camera.position.lerp(point,focusAmount*research*.074);
   }
-  tilt.lerp(pointer,.1);
+  tilt.lerp(pointer,1-Math.pow(.9,ticks));
+  if(tilt.distanceToSquared(pointer)<.00005)tilt.copy(pointer);
   camera.position.x+=tilt.x*.054;
   camera.position.y+=tilt.y*.035;
   camera.lookAt(look);camera.updateProjectionMatrix();camera.updateMatrixWorld();
