@@ -64,6 +64,7 @@ export async function verifyStory(page,url,reduced){
     chapters.map(id=>'#'+id));
   const scene=await trackScene(page,reduced);
 
+  let journeyURL=url;
   for(const id of chapters.slice(1)){
     await chapter(page,id);
     if(id==='focus' && await page.locator('.survey-points').isVisible()){
@@ -71,7 +72,12 @@ export async function verifyStory(page,url,reduced){
       for(const i of [1,3,2,0]){
         await markers.nth(i).click();
         assert.equal(await markers.nth(i).getAttribute('aria-pressed'),'true');
-        assert.equal(await page.locator('#focus .pin').nth(i).getAttribute('aria-pressed'),'true');
+        const topic=page.locator('#focus .pin').nth(i);
+        assert.equal(await topic.getAttribute('aria-pressed'),'true');
+        const share=new URL(url);
+        share.searchParams.set('project',await topic.getAttribute('data-id'));
+        journeyURL=share.href;
+        assert.equal(page.url(),journeyURL+'#focus');
       }
     }
     if(id==='watershed'){
@@ -89,10 +95,10 @@ export async function verifyStory(page,url,reduced){
     }
   }
   await page.goBack();
-  await page.waitForURL(url+'#about');
+  await page.waitForURL(journeyURL+'#about');
   await waitForChapter(page,'about');
   await page.goForward();
-  await page.waitForURL(url+'#contact');
+  await page.waitForURL(journeyURL+'#contact');
   await waitForChapter(page,'contact');
   for(const id of chapters.slice(0,-1).reverse()) await chapter(page,id);
   await page.locator('#steps a[href="#top"]').press('ArrowRight');
