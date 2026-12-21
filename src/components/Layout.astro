@@ -42,6 +42,7 @@ const json={'@context':'https://schema.org','@graph':[person,...here('publicatio
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
   <meta name="theme-color" content="#f8f7f1"/>
   <script is:inline>
+    document.documentElement.dataset.js='on';
     try {
       const mode = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
       document.documentElement.dataset.theme=mode;
@@ -233,7 +234,12 @@ nav a:hover,nav [aria-current]{color:var(--copper);text-decoration:underline;tex
 body:has(dialog[open]){overflow:hidden}
 #theme[aria-pressed=true] svg>path,#theme[aria-pressed=false] g{display:none}
 .results a:hover,.results a:focus{background:var(--wash)}
+/* Reserve the final navigation height while module scripts are loading.
+   Without scripting, links stay visible in normal document flow. */
+:global(html[data-js]) .tools :is(#open-search,#theme)[hidden]{display:grid!important;visibility:hidden}
 @media(max-width:1090px){
+ :global(html[data-js]) .bar:not(.enhanced) nav{display:none}
+ :global(html[data-js]) .tools #menu[hidden]{display:grid!important;visibility:hidden}
  .bar{min-height:72px;flex-wrap:wrap;gap:0}
  nav{order:3;width:100%;justify-content:space-between;padding:0 0 12px;flex-wrap:wrap}
  .enhanced:not(.open) nav,.bar.open #menu :global(svg:first-child),.bar:not(.open) #menu :global(svg:last-child){display:none}
