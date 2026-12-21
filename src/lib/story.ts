@@ -18,7 +18,7 @@ export function initStory(){
   const btn=get<HTMLButtonElement>('pause-flow');
   btn.hidden=!view;
   btn.classList.toggle('paused',paused);
-  btn.title=paused?'Resume water animation':'Pause water animation';
+  btn.title=paused?'Resume water and daylight animation':'Pause water and daylight animation';
   btn.setAttribute('aria-label',btn.title);
   btn.onclick=()=>{paused=!paused;view?.pause(paused);controls()};
  }

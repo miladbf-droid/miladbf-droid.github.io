@@ -48,9 +48,9 @@ async function trackScene(page,reduced){
   if(animated){
     const pause=page.locator('#pause-flow');
     await pause.click();
-    assert.equal(await pause.getAttribute('aria-label'),'Resume water animation');
+    assert.equal(await pause.getAttribute('aria-label'),'Resume water and daylight animation');
     await pause.click();
-    assert.equal(await pause.getAttribute('aria-label'),'Pause water animation');
+    assert.equal(await pause.getAttribute('aria-label'),'Pause water and daylight animation');
   }
   return {check,dispose:()=>original.dispose()};
 }

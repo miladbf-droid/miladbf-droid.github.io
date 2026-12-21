@@ -1,11 +1,12 @@
 import {
- CatmullRomCurve3, DirectionalLight, Fog, HemisphereLight, InstancedMesh, Matrix4, Mesh,
+ CatmullRomCurve3, Color, DirectionalLight, Fog, HemisphereLight, InstancedMesh, Matrix4, Mesh,
  PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import {basin,channel,elevation,generator,mix,smooth} from './catchment';
 import {land,needles,parameters,sky,water} from './surfaces';
 import {simulate} from '../lib/reservoir';
 import {createSpillway} from './spillway';
+import {sunlight} from './daylight';
 
 function forest(mobile:boolean,state:ReturnType<typeof parameters>){
  const random=generator(789);
@@ -70,9 +71,23 @@ export async function createWatershed(host:HTMLElement){
  const pines=forest(mobile,state),dam=createSpillway(mobile);
  await yieldFrame();
  const key=new DirectionalLight(0xd8fbff,2);
- key.position.set(-5,9,3);
- scene.fog=new Fog(0x528897,3,23);
- scene.add(dome,terrain,surface,pines,dam.group,key,new HemisphereLight(0xd4eeff,0x62829a,1.4));
+ const fill=new HemisphereLight(0xd4eeff,0x62829a,1.4);
+ const fog=new Fog(0x528897,3,23);
+ scene.fog=fog;
+ scene.add(dome,terrain,surface,pines,dam.group,key,fill);
+ const sunColor=new Color(0xfff3d9),amber=new Color(0xffac67);
+ const dayFog=new Color(0xb9ddec),duskFog=new Color(0xffb680);
+ let lightTime=0;
+ function illuminate(){
+  const {day,warm,x,y,z}=sunlight(lightTime);
+  state.day.value=day;state.warm.value=warm;
+  state.sun.value.set(x,y,z).normalize();
+  key.position.set(-5,9,3).normalize().lerp(state.sun.value,day).normalize();
+  key.color.setHex(0xd8fbff).lerp(sunColor,day).lerp(amber,warm);
+  key.intensity=2+day*1.55;
+  fill.intensity=1.4+day*1.08;
+  fog.color.setHex(0x528897).lerp(dayFog,day).lerp(duskFog,.7*warm);
+ }
  const pointer=new Vector2(),tilt=new Vector2(),look=new Vector3(),point=new Vector3();
  let frame=0,prev=0,progress=0,paused=false,dirty=true,destroyed=false,unusable=false;
  let focus=-1,target=-1,width=1,height=1;
@@ -95,13 +110,17 @@ export async function createWatershed(host:HTMLElement){
   dirty=false;
   // Interpolate by elapsed time, so a slow frame cannot strand the controls
   // between camera targets. Discard long gaps after a backgrounded tab.
-  const elapsed=prev?time-prev:16.67;
+  const elapsed=prev?time-prev:0;
   const ticks=Math.max(.25,Math.min(15,elapsed/16.67));
   const delta=Math.max(0,Math.min(65,elapsed));prev=time;
   const p=progress;
   const u=state.phase.value;
   u.y=p;
-  if(!paused)u.x+=delta*.001;
+  if(!paused){
+    u.x+=delta*.001;
+    lightTime+=Math.max(0,elapsed)*.001;
+  }
+  illuminate();
   const tall=1-smooth(camera.aspect,.67,1.41);
   eye.getPoint(p*.2,camera.position);aim.getPoint(p*.2,look);
   const research=smooth(p,.58,.95)*(1-smooth(p,1.1,1.4));
@@ -130,7 +149,7 @@ export async function createWatershed(host:HTMLElement){
   camera.lookAt(look);camera.updateProjectionMatrix();camera.updateMatrixWorld();
   dome.position.copy(camera.position);
   pines.visible=p<2.75||p>3.26;
-  dam.update(p,u.x);
+  dam.update(p,u.x,state.day.value,state.warm.value);
   if(research>0)markers.forEach((el,i)=>{
     point.copy(features[i]).project(camera);
     el.style.left=((point.x+1)*50).toFixed(2)+'%';
@@ -144,19 +163,22 @@ export async function createWatershed(host:HTMLElement){
   pointer.set(2*e.clientX/width-1,1-2*e.clientY/height);queue();
  }
  function leave(){pointer.set(0,0);queue()}
- function theme(){state.day.value=Number(document.documentElement.dataset.theme==='light');invalidate()}
+ function visibility(){
+   cancelAnimationFrame(frame);frame=0;prev=0;
+   if(!document.hidden)invalidate();
+ }
  function design(hours:number){
   const result=simulate(hours),u=state.phase.value;
   u.z=result.reduction/100;u.w=result.lagMinutes/480;invalidate();
  }
- const observer=new ResizeObserver(resize),palette=new MutationObserver(theme);
+ const observer=new ResizeObserver(resize);
  function dispose(){
    if(destroyed)return;
    destroyed=true;
    cancelAnimationFrame(frame);
-   observer.disconnect();palette.disconnect();
+   observer.disconnect();
    document.removeEventListener('pointermove',move);document.removeEventListener('pointerleave',leave);
-   document.removeEventListener('visibilitychange',invalidate);
+   document.removeEventListener('visibilitychange',visibility);
    canvas.removeEventListener('webglcontextlost',lost);
    for(const o of [terrain,surface,dome,pines]){o.geometry.dispose();o.material.dispose()}
    dam.dispose();pines.dispose();state.grain.value.dispose();
@@ -172,19 +194,19 @@ export async function createWatershed(host:HTMLElement){
    console.warn(gl.getProgramInfoLog(program),gl.getShaderInfoLog(vs),gl.getShaderInfoLog(fs));
  };
  await renderer.compileAsync(scene,camera);
- resize();theme();design(6);
+ resize();design(6);
  cancelAnimationFrame(frame);render(performance.now());
  if(unusable||context.isContextLost()){dispose();throw Error('Unable to draw watershed')}
  host.appendChild(canvas);
  canvas.addEventListener('webglcontextlost',lost);
- observer.observe(host);palette.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+ observer.observe(host);
  document.addEventListener('pointermove',move);document.addEventListener('pointerleave',leave);
- document.addEventListener('visibilitychange',invalidate);
+ document.addEventListener('visibilitychange',visibility);
  return {
   progress(p:number){progress=Math.max(0,Math.min(5,p));invalidate()},
   highlight(i:number){target=i;invalidate()},
   anchors(list:HTMLElement[]){markers=list;invalidate()},
-  pause(value:boolean){paused=value;if(value)leave();invalidate()},
+  pause(value:boolean){paused=value;prev=0;if(value)leave();invalidate()},
   design,dispose
  };
 }

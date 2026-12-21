@@ -173,17 +173,21 @@ function structure(mobile: boolean) {
   return { mesh,halos };
 }
 
-function pierFinish(reveal:Clock) {
+// x = daylight, y = low-sun warmth, z = remaining artificial light.
+type Lighting = { value: Vector3 };
+
+function pierFinish(reveal:Clock, lighting:Lighting) {
   const material=new MeshLambertMaterial({vertexColors:true});
   material.onBeforeCompile=shader=>{
     shader.uniforms.reveal=reveal;
+    shader.uniforms.spillLight=lighting;
     const io='varying vec3 vSite; varying vec2 vPanel; varying float vKind;\n';
     shader.vertexShader=io+'attribute float finishType;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vSite=position;
       vKind=finishType;
       vPanel=uv;`);
-    shader.fragmentShader=io+'uniform float reveal;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.fragmentShader=io+'uniform float reveal;uniform vec3 spillLight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec2 margin=min(vPanel,1.-vPanel)/max(fwidth(vPanel),vec2(.0001));
       float wire=1.-smoothstep(.1,1.08,min(margin.x,margin.y));
       float scan=clamp(1.39*reveal-.08*vSite.x-.09*vSite.y-.02,0.,1.);
@@ -196,13 +200,17 @@ function pierFinish(reveal:Clock) {
         outgoingLight*=.87+streak+coarse*.095-seam*.114;
         outgoingLight*=.51+.49*smoothstep(.02,.65,vSite.y);
         outgoingLight*=1.-.265*smoothstep(1.048,1.47,vSite.y)*(1.-smoothstep(1.43,1.5,vSite.y));
-        outgoingLight+=vec3(.002,.016,.023)*exp(-6.*abs(vSite.y-.24));
+        vec3 reflected=mix(vec3(.002,.016,.023),vec3(.039,.022,.008),spillLight.y);
+        outgoingLight+=reflected*exp(-6.*abs(vSite.y-.24));
       }
-      if(vKind>1.5 && vKind<2.5) outgoingLight+=vec3(.005,.246,.232);
-      if(vKind>2.5 && vKind<3.5) outgoingLight=diffuseColor.rgb*1.94;
+      if(vKind>1.5 && vKind<2.5) outgoingLight+=vec3(.005,.246,.232)*spillLight.z;
+      if(vKind>2.5 && vKind<3.5) outgoingLight=mix(outgoingLight*.61,diffuseColor.rgb*1.94,spillLight.z);
       if(vKind>3.5) {
         float room=smoothstep(.07,.37,sin(57.*vSite.x+23.*vSite.z));
-        outgoingLight=mix(vec3(.016,.098,.157),vec3(.74,.617,.357),room*.84+.14);
+        vec3 litRoom=mix(vec3(.016,.098,.157),vec3(.74,.617,.357),room*.84+.14);
+        vec3 reflection=mix(vec3(.041,.112,.183),vec3(.405,.211,.108),spillLight.y);
+        vec3 glazing=outgoingLight*.41+reflection*(.36+.72*vPanel.y+.17*room);
+        outgoingLight=mix(glazing,litRoom,spillLight.z);
       }
       vec3 cyan=mix(vec3(.009,.042,.078),vec3(.144,.708,.72),wire);
       outgoingLight=mix(cyan,outgoingLight,smoothstep(.0,1.,scan));
@@ -212,7 +220,7 @@ function pierFinish(reveal:Clock) {
   return material;
 }
 
-function releases(time:Clock,reveal:Clock,mobile:boolean) {
+function releases(time:Clock,reveal:Clock,mobile:boolean,lighting:Lighting) {
   const positions:number[]=[], uv:number[]=[],indices:number[]=[];
   const rows=mobile?24:52, columns=mobile?6:14;
   for (let j=-1;j<=1;j++) {
@@ -243,6 +251,7 @@ function releases(time:Clock,reveal:Clock,mobile:boolean) {
   m.onBeforeCompile=shader=>{
     shader.uniforms.seconds=time;
     shader.uniforms.reveal=reveal;
+    shader.uniforms.spillLight=lighting;
     const header='varying vec2 vRibbon; varying float bay; uniform float seconds; uniform float reveal;\n';
     shader.vertexShader=header+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
@@ -254,6 +263,7 @@ function releases(time:Clock,reveal:Clock,mobile:boolean) {
       transformed.y+=.012*(a+b)*smoothstep(.89,1.,uv.y)*(1.-smoothstep(1.,1.32,uv.y));
     `);
     shader.fragmentShader=header+`
+      uniform vec3 spillLight;
       float hashFlow(vec2 q) {
         vec3 h=fract(q.xyx*.1031);
         h+=dot(h,h.yzx+33.33);
@@ -276,7 +286,9 @@ function releases(time:Clock,reveal:Clock,mobile:boolean) {
       float bubbles=smoothstep(.25,.86,foam)*impact;
       float lip=.52*(1.-smoothstep(.0,.14,min(s,1.-s)));
       float white=clamp(-.19+shine*.47+.24*rolling+impact*.282+bubbles*.61+lip+.113*t,0.,1.);
-      outgoingLight=mix(vec3(.004,.174,.28),vec3(.783,.96,1.),white);
+      vec3 water=mix(vec3(.004,.174,.28),vec3(.018,.194,.245),spillLight.x);
+      vec3 froth=mix(vec3(.783,.96,1.),vec3(.966,.802,.611),.51*spillLight.y);
+      outgoingLight=mix(water,froth,white);
       diffuseColor.a=smoothstep(.06,.69,reveal)*(1.-smoothstep(1.,1.26+.12*foam,t))
                     *smoothstep(.002,.051,min(s,1.-s));
       #include <opaque_fragment>
@@ -329,21 +341,30 @@ export function createSpillway(mobile:boolean) {
   const group=new Group();
   group.name='dam';
   group.position.set(.31,0,1.26);
-  const time={value:0},reveal={value:-.25};
+  const time={value:0},reveal={value:-.25},lighting={value:new Vector3(0,0,1)};
   const {mesh,halos}=structure(mobile);
-  const concrete=new Mesh(mesh,pierFinish(reveal));
+  const concrete=new Mesh(mesh,pierFinish(reveal,lighting));
   concrete.castShadow=concrete.receiveShadow=true;
-  const gates=releases(time,reveal,mobile);
+  const gates=releases(time,reveal,mobile,lighting);
   gates.renderOrder=2;
-  const pieces=[concrete,gates,particles(time,reveal,halos),particles(time,reveal,undefined,mobile)];
+  const lamps=particles(time,reveal,halos),spray=particles(time,reveal,undefined,mobile);
+  const pieces=[concrete,gates,lamps,spray];
   for (const p of pieces) {p.name='dam'; group.add(p);}
   group.visible=false;
   return {
     group,
-    update(progress:number,seconds:number) {
+    update(progress:number,seconds:number,daylight=0,warm=0) {
       group.visible=progress>=1;
       reveal.value=Math.max(-.25,Math.min(1,(progress-1.25)/.75));
       time.value=seconds;
+      const day=Math.max(0,Math.min(1,daylight)),gold=Math.max(0,Math.min(1,warm));
+      // Photocell response across twilight. A darkening scene reverses smoothly.
+      const dusk=Math.max(0,Math.min(1,(.72-day)/.64));
+      const glow=dusk*dusk*(3-2*dusk);
+      lighting.value.set(day,gold,glow);
+      lamps.material.opacity=.57*glow;
+      lamps.visible=glow>.001;
+      spray.material.opacity=.39-.145*day;
     },
     dispose() {
       group.removeFromParent();

@@ -96,7 +96,7 @@ const json={'@context':'https://schema.org','@graph':[person,...here('publicatio
      {nav.map(([label,path])=><a href={path==='#contact'?path:href(path)} aria-current={here(path)?'page':undefined}>{label}</a>)}
    </nav>
    <div class="tools">
-    <button id="pause-flow" hidden type="button" aria-label="Pause water animation" title="Pause water animation"><svg viewBox="0 0 20 20" width="17" height="17" stroke="currentColor" fill="none" stroke-width="2" aria-hidden="true"><path d="M6 3v14M14 3v14"/><path d="M5 3l11 7-11 7Z"/></svg></button>
+    <button id="pause-flow" hidden type="button" aria-label="Pause water and daylight animation" title="Pause water and daylight animation"><svg viewBox="0 0 20 20" width="17" height="17" stroke="currentColor" fill="none" stroke-width="2" aria-hidden="true"><path d="M6 3v14M14 3v14"/><path d="M5 3l11 7-11 7Z"/></svg></button>
     <button id="open-search" aria-label="Search site" aria-keyshortcuts="/ Control+k Meta+k" title="Search (Ctrl or ⌘ K)" hidden><Icon name="search" size={22}/></button>
     <button id="theme" aria-label="Dark mode" aria-pressed="false" title="Switch color theme" hidden>
      <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round">

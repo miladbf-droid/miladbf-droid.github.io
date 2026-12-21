@@ -1,4 +1,4 @@
-import { BackSide, DataTexture, LinearFilter, LinearMipMapLinearFilter, RepeatWrapping, ShaderMaterial, Vector4 } from 'three';
+import { BackSide, DataTexture, LinearFilter, LinearMipMapLinearFilter, RepeatWrapping, ShaderMaterial, Vector3, Vector4 } from 'three';
 import {generator} from './catchment';
 
 export function parameters(){
@@ -9,18 +9,21 @@ export function parameters(){
  grain.generateMipmaps=true;
  grain.magFilter=LinearFilter;grain.minFilter=LinearMipMapLinearFilter;grain.needsUpdate=true;
  // Time, camera progress, peak attenuation, lag.
- return {grain:{value:grain},phase:{value:new Vector4(0,0,0,0)},day:{value:0}};
+ return {grain:{value:grain},phase:{value:new Vector4(0,0,0,0)},day:{value:0},warm:{value:0},sun:{value:new Vector3()}};
 }
 
 const shared=`
  uniform sampler2D grain;
  uniform vec4 phase;
- uniform float day;
+ uniform float day, warm;
+ uniform vec3 sun;
  varying vec3 world;
  #define t phase.x
  #define chapter phase.y
  float fieldNoise(vec2 coord){return texture2D(grain,(coord+.5)/256.).r;}
  float ramp(float a,float b,float x){return smoothstep(a,b,x);}
+ // The western sky takes on a softer copper tone at sunset.
+ float evening(){return ramp(.018,.046,sun.x);}
  float stripe(float x,float width){
     float dx=max(.0001,fwidth(x));
     return (1.-smoothstep(.0,dx*width,abs(fract(x+.5)-.5)))*(1.-smoothstep(.31,1.2,dx));
@@ -33,12 +36,15 @@ const shared=`
    float depth=d*(1.-.76*surveyMap);
    float fog=1.-exp(-max(0.,depth-2.1)*(.059+day*.009));
    vec3 mist=mix(vec3(.115,.315,.44),vec3(.47,.71,.79),ramp(5.,32.,depth));
-   mist+=day*vec3(.11,.128,.15);
+   // Warm atmospheric scattering near the horizon, blue aerial perspective at noon.
+   mist=mix(mist,mix(vec3(.44,.706,.83),vec3(.865,.955,.997),ramp(4.,35.,depth)),day);
+   mist=mix(mist,mix(vec3(.55,.36,.36),mix(vec3(1.,.77,.47),vec3(1.,.509,.368),evening()),ramp(4.,23.,depth)),warm*.91);
    float low=exp(-max(0.,pos.y-1.6)*.86);
    float seam=fieldNoise(pos.xz*.58)*.18+.82;
    float veil=low*ramp(4.,15.,depth)*seam;
    c=mix(c,mist,fog);
-   return mix(c,vec3(.59,.88,.94),veil*.44);
+   vec3 vapor=mix(vec3(.59,.88,.94),vec3(.94,.985,.975),day);
+   return mix(c,mix(vapor,mix(vec3(1.,.84,.55),vec3(1.,.6,.47),evening()),warm),veil*(.44+warm*.32));
  }
 `;
 const vertexShader=`
@@ -65,19 +71,29 @@ export function sky(uniforms:State){
    float band=exp(-y*6.2);
    vec3 c=mix(vec3(.015,.045,.098),vec3(.145,.356,.52),exp(-y*3.9));
    c=mix(c,vec3(.57,.795,.864),band*band);
-   c+=day*vec3(.075,.14,.18);
+   vec3 noon=mix(vec3(.065,.476,.799),vec3(.89,.977,.994),exp(-y*4.4));
+   vec3 twilight=mix(vec3(.175,.264,.491),mix(vec3(1.,.648,.304),vec3(1.,.373,.263),evening()),exp(-y*5.2));
+   c=mix(mix(c,noon,day),twilight,warm);
    float n=0.;
-   vec2 u=uv*vec2(3.,13.);
+   vec2 u=uv*vec2(3.,13.)+vec2(t*.017,0.);
    n+=fieldNoise(u)*.54;
    n+=fieldNoise(u*2.3)*.26;
    n+=fieldNoise(u*4.47)*.13;
    n+=fieldNoise(u*9.6)*.07;
-   c+=ramp(.32,.83,n)*exp(-y*9.)*vec3(.32,.375,.38);
+   float cloud=ramp(.32,.83,n)*exp(-y*4.);
+   c+=cloud*mix(vec3(.32,.375,.38)*exp(-y*5.),vec3(.51,.37,.23),day);
+   c+=cloud*warm*vec3(.49,.275,.23);
+   // The solar disc is occluded by the same ridgelines as the rest of the sky.
+   float r=length(v-sun);
+   vec3 sunlight=mix(vec3(1.,.985,.83),vec3(1.,.645,.23),warm);
+   float visibility=ramp(-.032,.06,sun.y);
+   c+=sunlight*visibility*(.46*exp(-r*6.)+.76*exp(-r*36.));
+   c=mix(c,vec3(1.,.998,.906),visibility*(1.-ramp(.013,.015,r)));
    vec2 star=v.xy*154.+v.z*73.;
    vec2 rand=texture2D(grain,(floor(star)+.5)/256.).gb;
    vec2 p=fract(star)-.5;
    float speck=exp(-dot(p,p)*177.)*step(.91,rand.x)*rand.y;
-   c+=speck*.64*ramp(.12,.4,y)*(1.-day*.72);
+   c+=speck*.78*ramp(.08,.38,y)*(1.-ramp(.0,.40,day));
    c+=.006*(texture2D(grain,gl_FragCoord.xy/256.).r-.5);
    gl_FragColor=vec4(c,1.);
  }`});
@@ -99,7 +115,19 @@ export function land(uniforms:State){
   vec3 c=mix(dark,bright,(.12+.88*lit)*(.47+.89*rock));
   c+=vec3(.15,.24,.26)*pow(max(0.,rock-.12),2.)*(.22+lit);
   c*=.76+.24*ramp(.0,.3,data.x);
-  c+=day*vec3(.035,.065,.078);
+  // A sunlit alpine palette, with cool shadows and peach alpenglow.
+  float facing=max(0.,dot(n,sun));
+  float light=ramp(-.17,.64,dot(n,sun)+.19*n.y);
+  float snow=ramp(2.85,4.72,relief+rock*1.09-slope*1.35);
+  vec3 floorTint=mix(vec3(.066,.245,.237),vec3(.53,.657,.331),light);
+  vec3 granite=mix(vec3(.16,.31,.414),vec3(.84,.815,.724),light);
+  vec3 noon=mix(floorTint,granite,max(summit,slope*.76));
+  noon=mix(noon,mix(vec3(.59,.755,.858),vec3(1.,.996,.93),light),snow);
+  noon*=.67+rock*.62;
+  noon*=.68+.32*ramp(.0,.28,data.x);
+  float crestLight=ramp(.05,2.35,relief)+.25;
+  c=mix(c,noon,day);
+  c+=vec3(1.,.51,.187)*warm*crestLight*(.085+.69*facing)*(.73+rock*.41);
   float cart=mapMode(),wire=gridMode();
   vec2 grid=world.xz*4.;
   float iso=stripe(world.y*11.,.87);
@@ -107,7 +135,7 @@ export function land(uniforms:State){
   float mesh=max(stripe(grid.x,1.),stripe(grid.y,1.));
   float dots=step(.34,mesh)*min(stripe(grid.x,2.),stripe(grid.y,2.));
   vec3 ink=vec3(.204,.769,.75);
-  c=mix(c,vec3(.014,.077,.105),.85*max(cart,wire*.82));
+  c=mix(c,mix(vec3(.014,.077,.105),vec3(.045,.226,.277),day),.85*max(cart,wire*.82));
   c+=ink*(iso*(.064+wire*.106+cart*.14)+bold*(.087+.18*wire));
   c+=ink*(mesh*.24*wire+dots*(.45*wire+cart*.73));
   // A pair of small tributaries follows the actual triangulated surface.
@@ -161,7 +189,15 @@ export function water(uniforms:State){
    vec2 d=(fract(cell)-.5)*vec2(1.,.68);
    float fleck=(1.-smoothstep(.01,.078+fwidth(cell.x)*.55,length(d)))*step(.86,jitter.g);
    c+=vec3(.66,.97,.92)*fleck*streams*(.55+.45*sin(t*2.+jitter.x*25.))*ramp(.03,.25,edge);
-   c+=day*vec3(.078,.084,.085);
+   // Break the reflection into wind-driven ribbons using the water normal.
+   vec3 reflected=reflect(-v,normalize(vec3(.24*(waves-.5),1.,.17*(ripple-.5))));
+   float alignment=max(0.,dot(reflected,sun));
+   float sparkle=pow(alignment,185.)*(.19+1.65*streak);
+   vec3 fresh=mix(vec3(.019,.332,.403),vec3(.148,.748,.778),.31+.69*gloss);
+   fresh+=vec3(.29,.395,.42)*(.42*waves+streak*.39+gloss*sheen*.56);
+   c+=day*(1.-.74*survey)*(fresh*.48*mix(.54,1.,reflection)+vec3(.086,.117,.118));
+   c=mix(c,mix(vec3(.96,.595,.24),vec3(1.,.414,.247),evening()),warm*gloss*(.12+.62*pow(alignment,13.)));
+   c+=mix(vec3(.99,1.,.97),vec3(1.,.75,.39),warm)*sparkle*ramp(-.1,.1,sun.y)*(1.-survey);
    gl_FragColor=vec4(haze(c,world),1.);
  }`});
 }
@@ -189,7 +225,10 @@ export function needles(uniforms:State){
    if(p.y<.11)edge=.034;
    if(abs(p.x-.5)>edge) discard;
    vec3 c=mix(vec3(.008,.038,.059),vec3(.075,.19,.202),(.8-p.x*.65)*(.32+tint*.4)*(.55+p.y*.45));
-   c+=.064*day;
+   float side=mix(1.-p.x,p.x,ramp(-.14,.14,sun.x));
+   vec3 leaf=mix(vec3(.018,.114,.133),vec3(.249,.453,.221),tint*.39+.36*side+.23*p.y);
+   c=mix(c,leaf*(.46+p.y*.88),day);
+   c+=vec3(.451,.26,.078)*warm*side*p.y*(.39+tint);
    gl_FragColor=vec4(haze(c,world),1.);
  }`});
 }
