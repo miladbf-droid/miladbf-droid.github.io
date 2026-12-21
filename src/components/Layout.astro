@@ -1,0 +1,256 @@
+---
+import '../styles/global.css';
+import {profile} from '../data/profile';
+import {projects,projectURL} from '../data/projects';
+import {works,citation,me} from '../data/works';
+import {href,absolute} from '../lib/urls';
+import Icon from './Icon.astro';
+import news from '@fontsource-variable/newsreader/files/newsreader-latin-standard-normal.woff2?url';
+import plex from '@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2?url';
+interface Props { title:string; description:string; missing?:boolean }
+const {title,description,missing}=Astro.props;
+const fullTitle=title.includes(profile.name)?title:title+' · '+profile.name;
+const canonical=new URL(Astro.url.pathname,Astro.site).href;
+const nav=[['Research','research/'],['Research map','map/'],['Water lab','lab/'],['Publications','publications/'],['About','about/'],['Contact','#contact']];
+const here=(item:string)=>Astro.url.pathname.startsWith(href(item));
+const search=[
+ ['Home','Page','','Overview watershed water resources'],
+ ['Research','Page','research/','Watershed expertise hydrology'],
+ ['Research map','Page','map/','Network topics methods publications graph'],
+ ['Water lab','Page','lab/','reservoir storage time constant peak flow flood hydrograph'],
+ ['Flow trade-offs','Page','lab/#pareto','Pareto peak storage reservoir'],
+ ['Interactive watershed','Page','#watershed','3D model river basin flow'],
+ ['Publications','Page','publications/','bibliography journal articles conference papers'],
+ ...projects.map(p=>[p.title,'Research',projectURL(p.slug),p.question+' '+p.summary]),
+ ['Curriculum vitae','Profile','cv/','CV education teaching awards skills service'],
+ ['About '+profile.name,'Profile','about/','experience biography'],
+ ['Contact','Profile','#contact',profile.email],
+ ...works.map(w=>[w.title,w.type,'publications/#'+w.id,citation(w)+' '+w.topics.join(' ')]),
+];
+const person={'@type':'Person','@id':absolute('#person'),name:profile.name,url:absolute(),jobTitle:profile.role,affiliation:{'@type':'CollegeOrUniversity',name:profile.institution},sameAs:profile.links.map(l=>l.url)};
+const articles=works.filter(w=>w.type==='Article').map(w=>({
+ '@type':'ScholarlyArticle',name:w.title,headline:w.title,url:'https://doi.org/'+w.doi,identifier:w.doi,
+ datePublished:String(w.year),isPartOf:{'@type':'Periodical',name:w.venue},
+ author:w.authors.map(name=>name===me?{'@id':person['@id']}:{'@type':'Person',name})
+}));
+const json={'@context':'https://schema.org','@graph':[person,...here('publications/')?articles:[]]};
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <meta name="theme-color" content="#f8f7f1"/>
+  <script is:inline>
+    try {
+      const mode = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+      document.documentElement.dataset.theme=mode;
+      if(mode==='dark')document.querySelector('meta[name=theme-color]')?.setAttribute('content','#101c20');
+    }catch{}
+  </script>
+  <title>{fullTitle}</title>
+  <meta name="description" content={description}/>
+  {missing?<meta name="robots" content="noindex"/>:<link rel="canonical" href={canonical}/>}
+  <link rel="icon" type="image/svg+xml" href={href('favicon.svg')}/>
+  {[news,plex].map(url=><link rel="preload" href={url} as="font" type="font/woff2" crossorigin="anonymous"/>)}
+  <meta property="og:url" content={canonical}/>
+  <meta property="og:title" content={fullTitle}/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:description" content={description}/>
+  <meta property="og:image" content={absolute(here('research/')?'social-water.png':'social.png')}/>
+  <meta property="og:image:alt" content={profile.name+(here('research/')?' · Conceptual watershed':' · Water resources and machine learning')}/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <script is:inline type="application/ld+json" set:html={JSON.stringify(json).replaceAll('<','\\u003c')}/>
+</head>
+<body id="top">
+<a class="skip" href="#main">Skip to content</a>
+<header id="masthead">
+ <div class="wrap bar">
+   <a href={href()} class="brand" aria-label={profile.name+' home'}>
+    <svg width="42" height="37" viewBox="0 0 46 34" aria-hidden="true" fill="none" stroke="var(--water)" stroke-width="2.55">
+      {[0,6.5,13,19.5].map((y,i)=><path transform={'translate(0 '+y+')'} d="M1 10C11 0 18 21 30 9Q39 0 45 4" stroke={i===0?'var(--copper)':undefined}/>)}
+    </svg>
+    <span>{profile.name}</span>
+   </a>
+   <nav id="primary" aria-label="Main">
+     {nav.map(([label,path])=><a href={path==='#contact'?path:href(path)} aria-current={here(path)?'page':undefined}>{label}</a>)}
+   </nav>
+   <div class="tools">
+    <button id="open-search" aria-label="Search site" aria-keyshortcuts="/ Control+k Meta+k" title="Search (Ctrl or ⌘ K)" hidden><Icon name="search" size={22}/></button>
+    <button id="theme" aria-label="Dark mode" aria-pressed="false" title="Switch color theme" hidden>
+     <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round">
+      <path d="M19.9 15A9 9 0 0 1 9 4.1a8.7 8.7 0 1 0 10.9 10.9Z"/>
+      <g><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></g>
+     </svg>
+    </button>
+    <a class="nav-cv" aria-current={here('cv/')?'page':undefined} href={href('cv/')}>CV <Icon name="external" size={16}/></a>
+    <button aria-expanded="false" aria-label="Menu" id="menu" aria-controls="primary" hidden><Icon name="menu" size={24}/><Icon name="close"/></button>
+   </div>
+ </div>
+</header>
+<main tabindex="-1" id="main"><slot/></main>
+<footer id="contact" tabindex="-1">
+ <div class="wrap">
+  <div class="invite">
+    <div><div class="kicker">Contact</div><h2>Get in touch</h2>
+    <p>I welcome questions about my work and ideas for research collaborations.</p></div>
+    <div>
+      <div class="mail"><a href={'mailto:'+profile.email}>{profile.email}</a>
+       <button id="copy-email" aria-label="Copy email address" title="Copy email address" hidden><Icon name="copy"/></button>
+      </div>
+      <div id="copy-status" role="status"></div>
+      <div class="profiles">{profile.links.map(l=><a href={l.url}>{l.label} <Icon name="external" size={14}/></a>)}</div>
+    </div>
+  </div>
+  <div class="colophon"><span>© {profile.name}</span><a href="#top">Back to top <Icon name="up" size={16}/></a></div>
+ </div>
+</footer>
+<dialog id="find" aria-labelledby="find-title">
+ <div><header><h2 id="find-title">Search the site</h2><button aria-label="Close search"><Icon name="close"/></button></header>
+ <input autofocus type="search" aria-label="Search projects, publications and profile" placeholder="Try a topic, title or author"/>
+ <p role="status"></p>
+ <div class="results">{search.map(([title,type,path,terms])=><a href={path==='#contact'?path:href(path)} data-match={terms}><span>{type}</span>{title}</a>)}</div>
+ </div>
+</dialog>
+<script>
+ const theme=document.querySelector<HTMLButtonElement>('#theme')!;
+ const root=document.documentElement;
+ theme.hidden=false;
+ function setMode(dark:boolean){
+   root.classList.add('switching');
+   root.dataset.theme=dark?'dark':'light';
+   document.querySelector('meta[name=theme-color]')?.setAttribute('content',dark?'#101c20':'#f8f7f1');
+   theme.setAttribute('aria-pressed',String(dark));
+   requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove('switching')));
+ }
+ setMode(root.dataset.theme==='dark');
+ theme.onclick=()=>{
+   setMode(root.dataset.theme!=='dark');
+   try{localStorage.setItem('theme',root.dataset.theme!)}catch{}
+ };
+ addEventListener('pageshow',()=>{try{const mode=localStorage.getItem('theme');if(mode)setMode(mode==='dark')}catch{}});
+ const menu=document.querySelector<HTMLButtonElement>('#menu')!;
+ const bar=document.querySelector<HTMLElement>('.bar')!;
+ const closeMenu=()=>{menu.setAttribute('aria-expanded','false');bar.classList.remove('open')};
+ menu.hidden=false;
+ bar.classList.add('enhanced');
+ menu.onclick=()=>{
+  const open=bar.classList.toggle('open');
+  menu.setAttribute('aria-expanded',String(open));
+  if(open)bar.querySelector<HTMLElement>('nav a')?.focus({preventScroll:true});
+ };
+ document.addEventListener('click',e=>{if (!(e.target instanceof Element && e.target.closest('#menu')))closeMenu()});
+ window.addEventListener('pageshow',closeMenu);
+ bar.addEventListener('focusout',e=>{if(e.relatedTarget instanceof Node && !bar.contains(e.relatedTarget))closeMenu()});
+ const dialog=document.querySelector<HTMLDialogElement>('#find')!;
+ const input=dialog.querySelector('input')!;
+ const results=Array.from(dialog.querySelectorAll('a'));
+ const normalize=(s:string)=>s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().replaceAll('ı','i').replace(/[^\p{L}\p{N}]+/gu,' ');
+ function search(){
+   const terms=normalize(input.value.trim()).split(/\s+/);
+   for(const a of results){
+    const s=normalize(a.textContent+' '+a.dataset.match);
+    a.hidden=(!input.value.trim() && !['Page','Research','Profile','Interest'].includes(a.querySelector('span')!.textContent!)) || !terms.every(t=>s.includes(t));
+   }
+   const n=results.filter(a=>!a.hidden).length;
+   dialog.querySelector('p')!.textContent=n===0?'No matches. Try a shorter phrase or a different topic.':n+' result'+(n===1?'':'s');
+   dialog.querySelector('.results')!.scrollTop=0;
+ }
+ input.onkeydown=e=>{
+  if(e.key==='Enter')results.find(a=>!a.hidden)?.click();
+ };
+ dialog.addEventListener('keydown',e=>{
+   if(e.key==='Escape'){e.preventDefault();dialog.close();return}
+   if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
+   const list=[input,...results.filter(a=>!a.hidden)];
+   const i=list.findIndex(el=>el===document.activeElement);
+   e.preventDefault();
+   list[(i+(e.key==='ArrowDown'?1:-1)+list.length)%list.length].focus();
+ });
+ const opener=document.querySelector<HTMLButtonElement>('#open-search')!;
+ opener.hidden=false;
+ function showSearch(){closeMenu();input.value="";search();dialog.showModal();input.select()}
+ opener.onclick=showSearch;
+ input.oninput=search;
+ dialog.onclick=e=>{if(e.target===dialog || (e.target instanceof Element && e.target.closest('a,button')))dialog.close()};
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && bar.classList.contains('open')){closeMenu();menu.focus()}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){
+    e.preventDefault(); if(dialog.open)dialog.close();else showSearch();return;
+  }
+  if(dialog.open || e.ctrlKey || e.altKey || e.metaKey || e.key!=='/' || (e.target instanceof Element && e.target.closest('input,select,textarea,[contenteditable]')))return;
+  e.preventDefault();showSearch();
+ });
+ const copy=document.querySelector<HTMLButtonElement>('#copy-email')!;
+ copy.hidden=false;
+ copy.onclick=async()=>{
+  const email=document.querySelector<HTMLAnchorElement>('.mail a')!;
+  const status=document.querySelector('#copy-status')!;
+  try{await navigator.clipboard.writeText(email.textContent!);status.textContent='Email copied'}
+  catch{window.getSelection()?.selectAllChildren(email);status.textContent='Address selected. Use Copy to save it.'}
+ };
+</script>
+</body></html>
+<style>
+#masthead{border-bottom:1px solid var(--line);position:relative;z-index:5;background:var(--paper)}
+.bar,.tools,.brand,nav,.nav-cv,.colophon,.profiles,.mail,.colophon a,.profiles a,#find header{display:flex;align-items:center}
+.bar{min-height:80px;gap:clamp(14px,2vw,32px)}
+.brand{gap:13px;font:600 20px/1 var(--sans);letter-spacing:-.04em;margin-right:auto;color:var(--ink)}
+.brand svg{color:var(--water);transform:translateY(-2px)}
+nav{gap:clamp(18px,2.1vw,38px)}
+.bar a,#contact a{text-decoration:none}
+nav a,.nav-cv{font-size:16px;font-weight:500;color:var(--ink);padding-block:10px}
+nav a:hover,nav [aria-current]{color:var(--copper);text-decoration:underline;text-underline-offset:7px}
+.tools{gap:3px}
+.tools button,#contact button,#find button{width:44px;height:44px;display:grid;place-items:center}
+.nav-cv{border:1px solid var(--water);margin-left:15px;border-radius:2px;gap:10px;justify-content:center;width:85px;height:42px;color:var(--water)}
+.nav-cv:hover,.nav-cv[aria-current]{background:var(--water);color:var(--paper)}
+#menu{display:none}
+#contact{background:#191f22;color:#f8f7f1;outline:none}
+#contact .kicker{color:#edaa8c;margin-bottom:18px}
+#contact h2{margin-bottom:13px}
+#contact p{color:#c8d6d5;max-width:45ch}
+.invite{padding:78px 0;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:42px}
+#contact a,#contact button{color:inherit}
+#contact a:hover,#contact button:hover{color:#ffbd9d}
+#contact :focus-visible{outline-color:#ffbd9d}
+.mail{gap:16px;font:400 clamp(1.6rem,3.1vw,3rem)/1.1 var(--serif);letter-spacing:-.03em}
+.mail button{flex:none;border:1px solid #668189;border-radius:3px}
+#copy-status{font-size:14px;min-height:24px}
+.profiles{gap:8px 24px;flex-wrap:wrap}
+.profiles a,.colophon a{gap:6px;font-size:15px;min-height:44px}
+.colophon{justify-content:space-between;font-size:14px;border-top:1px solid #47636a;color:#d9e9e6;padding:18px 0}
+#find{background:var(--paper);color:var(--ink);border:none;border-radius:5px;width:min(650px,94vw);padding:0}
+#find::backdrop{background:rgb(6 28 35/.62)}
+#find>div{padding:clamp(18px,4vw,32px)}
+#find header{justify-content:space-between}
+#find h2{font-size:32px}
+#find input{margin-top:13px;width:100%;padding:12px;background:var(--surface);border:1px solid var(--water);border-radius:3px}
+#find p{font-size:15px;margin:15px 0}
+.results{max-height:49dvh;overflow:auto}
+.results a{display:block;text-decoration:none;font-size:16px;border-top:1px solid var(--line);padding:12px 7px;outline-offset:-3px}
+.results span{display:block;color:var(--copper);font:500 12px/1.8 var(--mono)}
+body:has(dialog[open]){overflow:hidden}
+#theme[aria-pressed=true] svg>path,#theme[aria-pressed=false] g{display:none}
+.results a:hover,.results a:focus{background:var(--wash)}
+@media(max-width:1090px){
+ .bar{min-height:72px;flex-wrap:wrap;gap:0}
+ nav{order:3;width:100%;justify-content:space-between;padding:0 0 12px;flex-wrap:wrap}
+ .enhanced:not(.open) nav,.bar.open #menu :global(svg:first-child),.bar:not(.open) #menu :global(svg:last-child){display:none}
+ .enhanced nav{position:absolute;top:100%;left:0;background:var(--paper);padding:10px var(--gutter) 20px;box-shadow:0 10px 12px #102e3712;border-bottom:1px solid var(--line)}
+ #menu{display:grid}
+ .tools{gap:7px;margin-right:-8px}
+ .invite{grid-template-columns:1fr;padding:50px 0;gap:26px}
+}
+@media(max-width:600px){
+ .tools .nav-cv{margin-left:1px}.brand span{font-size:16px}.bar .tools{gap:0}.tools button{width:38px}
+ .brand{font-size:21px;gap:8px}.brand svg{width:33px}
+ .tools{gap:3px}.nav-cv{width:52px;height:37px;font-size:14px;gap:4px}.nav-cv :global(svg){width:13px}
+ .enhanced nav{display:grid;gap:0}.enhanced nav a{padding:13px 0}
+ .bar{min-height:68px}
+ .profiles{gap:4px 14px}
+ .profiles a{font-size:14px}
+}
+@media(max-width:410px){.brand span{max-width:78px;line-height:1.05}.brand{gap:6px}}
+@media(max-width:374px){.brand{font-size:19px}.brand svg{width:26px}.nav-cv{width:35px}.nav-cv :global(svg){display:none}.mail{gap:6px}}
+</style>

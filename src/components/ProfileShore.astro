@@ -1,0 +1,53 @@
+---
+// An ornamental engraving. The sun and reflection share a centerline.
+const ripples = Array.from({ length: 39 }, (_, i) => {
+  const y = 225 + i * 2.1 + i * i * .091
+  const x = 263 + 7 * Math.sin(i * 2.2)
+  const gap = (12 + i * .67) * Math.pow(Math.cos(i * 3.8), 2)
+  return `M0 ${y.toFixed(1)} H${(x - gap).toFixed(1)} M${(x + gap).toFixed(1)} ${y.toFixed(1)} H420`
+}).join(' ')
+const ridges = [
+  'M0 122 C77 78 108 159 166 144 S247 181 297 143 S363 121 420 84',
+  'M0 103 C75 154 104 119 161 161 S217 156 265 171 S336 121 420 132',
+  'M0 149 C42 170 88 146 139 172 S223 177 262 192 S354 148 420 148',
+  'M0 156 C57 217 93 158 154 187 S226 187 267 205 S376 188 420 161',
+]
+---
+
+<svg viewBox="0 0 420 420" fill="none" aria-hidden="true">
+  <defs>
+    <clipPath id="shore-frame"><circle cx="210" cy="210" r="197"/></clipPath>
+    <pattern id="shore-hatching" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(34)">
+      <path d="M0 0V4" stroke="var(--paper)" stroke-width=".95"/>
+    </pattern>
+  </defs>
+  <g clip-path="url(#shore-frame)" stroke="var(--water)">
+    <path d="M0 0H420V420H0Z" fill="#eff1e9" stroke="none"/>
+    <g stroke="var(--copper)" stroke-width=".6">
+      <circle cx="263" cy="106" r="24" fill="var(--copper)"/>
+      {[30, 37, 45, 54, 64, 76, 90, 107, 127, 151, 180, 215, 257].map(r =>
+        <circle cx="263" cy="106" r={r} opacity=".43"/>
+      )}
+    </g>
+    {ridges.map((curve, index) => <g>
+      <path d={curve + ' V226 H0Z'} fill={['#e8efe7','#dce7df','#bfd6d1','#90bab7'][index]} stroke-width="1.1"/>
+      {Array.from({length: 8}, (_, n) => <path d={curve} transform={`translate(0 ${(n + 1) * 3})`} stroke-width=".45" opacity=".6"/>)}
+    </g>)}
+    <path d="M0 223H420V420H0Z" fill="#e5efea"/>
+    <path d={ripples} stroke-width=".85" opacity=".86"/>
+    <path d="M420 173 C373 204 342 190 302 218 L258 224 H373 L311 239 H420Z" fill="var(--water)"/>
+    <path d="M0 165 C89 201 126 183 163 218 L216 240 L57 249 L155 256 L0 263Z" fill="var(--water)"/>
+    <path d="M0 180 C89 201 126 193 163 218 L216 240 L57 249 L155 256 L0 263Z" fill="url(#shore-hatching)"/>
+    <path d="M420 246 C330 249 356 287 193 304 C141 309 130 320 196 328 C318 343 58 354 0 361 V420H420Z" fill="var(--ink)"/>
+    {Array.from({length: 16}, (_, n) => (
+      <path d={`M420 246 C330 249 356 287 193 304 C141 309 130 320 196 328 C318 343 58 ${354 + n * 6} ${-16 * n} ${361 + n * 6}`} transform={`translate(${n * 16} 0)`} stroke="var(--paper)" stroke-width=".72" opacity=".74"/>
+    ))}
+  </g>
+  <circle cx="210" cy="210" r="197" stroke="var(--water)" stroke-width="1"/>
+  <circle cx="210" cy="210" r="203" stroke="var(--water)" opacity=".55" stroke-width=".65"/>
+  <path d="M210 0V13M210 407V420M0 210H13M407 210H420" stroke="var(--water)"/>
+</svg>
+
+<style>
+  svg { width: 100%; height: auto; display: block; }
+</style>

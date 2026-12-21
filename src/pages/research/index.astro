@@ -1,0 +1,39 @@
+---
+import Layout from '../../components/Layout.astro';
+import Plate from '../../components/Plate.astro';
+import Icon from '../../components/Icon.astro';
+import {projects,projectURL} from '../../data/projects';
+import {href} from '../../lib/urls';
+---
+<Layout title="Research" description="Explore Milad Basirifard’s expertise in hydrological modeling, machine learning, flood forecasting, reservoir operations and water quality.">
+ <div class="wrap">
+  <header class="page-head">
+    <div class="kicker">Areas of expertise</div><h1>Research</h1>
+    <p>My work brings together water resources engineering, hydrological forecasting and machine learning.</p>
+    <a class="arrow-link" href={href('map/')}>View research map <Icon/></a>
+    <a class="arrow-link" href={href('lab/')}>Open water lab <Icon/></a>
+  </header>
+  {projects.map((p,i)=><article>
+    <Plate project={p} n={i} compact lazy={i>0}/>
+    <div>
+      <p class="kicker">0{i+1} &nbsp; / &nbsp; {p.label}</p>
+      <h2><a href={href(projectURL(p.slug))}>{p.question}</a></h2>
+      <p>{p.summary}</p>
+      <a class="arrow-link" href={href(projectURL(p.slug))}>Explore area <Icon size={18}/></a>
+      {p.slug==='reservoir-releases' && <a class="arrow-link" href={href(projectURL(p.slug)+'#experiment')}>Try the experiment <Icon size={18}/></a>}
+    </div>
+  </article>)}
+
+ </div>
+</Layout>
+<style>
+.wrap{padding-bottom:50px}
+.page-head p{font-size:clamp(17px,1.4vw,21px);margin:24px 0 5px;max-width:56ch}
+article{display:grid;grid-template-columns:40fr 60fr;gap:7%;align-items:center;padding:54px 0;border-top:1px solid var(--line)}
+.kicker{margin-bottom:17px}
+h2{font-size:clamp(29px,3.2vw,46px);max-width:28ch;margin-bottom:17px}
+h2 a{color:inherit;text-decoration:none}h2 a:hover{color:var(--water);text-decoration:underline}
+p{max-width:60ch}
+.arrow-link{margin:15px 18px 0 0}
+@media(max-width:810px){article{grid-template-columns:1fr;gap:26px;padding:32px 0}}
+</style>

@@ -1,0 +1,73 @@
+---
+import Layout from '../../components/Layout.astro';
+import Icon from '../../components/Icon.astro';
+import Work from '../../components/Work.astro';
+import Plate from '../../components/Plate.astro';
+import Experiment from '../../components/Experiment.astro';
+import {projects,projectURL,record} from '../../data/projects';
+import {works,link} from '../../data/works';
+import {href} from '../../lib/urls';
+export function getStaticPaths(){
+ return projects.map((project,n)=>({params:{slug:project.slug},props:{project,n}}));
+}
+const {project:p,n}=Astro.props;
+const related=works.filter(w=>w.project===p.slug);
+const experiment=p.slug==='reservoir-releases';
+const next=projects[(n+1)%projects.length];
+---
+<Layout title={p.title} description={p.summary}>
+ <div class="wrap">
+ <header class="project">
+   <div>
+    <div class="kicker"><a href={href('research/')}>Research</a> / {p.label}</div>
+    <h1>{p.question}</h1>
+    <p>{p.summary}</p>
+    <div class="buttons">
+      {p.paper&&<a class="btn" href={link(record(p.paper))}>Selected paper <Icon name="external" size={16}/></a>}
+      {experiment&&<a class="btn outline" href="#experiment">Try the experiment</a>}
+      {!p.paper&&<a class="arrow-link" href="#contact">Get in touch <Icon/></a>}
+    </div>
+   </div>
+   <Plate project={p} n={n}/>
+ </header>
+ <article>
+  <aside><div class="kicker">Area of expertise</div>
+  <h2>{p.title}</h2><div>{p.scope}</div>
+  {related.length>0&&<a href="#outputs" class="arrow-link">Related work <Icon size={16}/></a>}</aside>
+  <div class="body">
+    {p.sections.map(([label,copy])=><section><h2>{label}</h2><p>{copy}</p></section>)}
+  </div>
+ </article>
+ </div>
+ {experiment&&<div class="lab"><div class="wrap"><p class="kicker">Teaching example · Synthetic data</p><Experiment/></div></div>}
+ <div class="wrap">
+  {related.length>0&&<section id="outputs"><h2>Related work</h2>{related.map(w=><Work work={w} compact/>)}</section>}
+  <div class="next"><a href={href(projectURL(next.slug))}><span class="kicker">Next research area</span>{next.title} <Icon size={30}/></a></div>
+ </div>
+</Layout>
+<style>
+.project,article{display:grid;gap:8%;align-items:center;grid-template-columns:51fr 49fr;padding:clamp(50px,6vw,100px) 0}
+.project h1{font-size:clamp(42px,4.7vw,71px);line-height:1.02;letter-spacing:-.045em;margin:28px 0 23px}
+.project p{font-size:clamp(18px,1.38vw,21px);max-width:52ch;line-height:1.54}
+.kicker a{color:inherit}
+.buttons{display:flex;gap:12px;flex-wrap:wrap;margin-top:30px}
+article{align-items:start;border-top:1px solid var(--line);grid-template-columns:28fr 72fr}
+aside{font-size:16px;color:var(--mute)}
+aside h2{font-size:28px;margin:17px 0 10px;color:var(--ink)}
+aside a{margin-top:15px}
+.body{max-width:66ch;font-size:clamp(18px,1.34vw,21px);line-height:1.7}
+.body p{text-wrap:pretty}
+.body h2{font-size:clamp(29px,2.4vw,40px);margin-bottom:13px}
+.body section+section{margin-top:40px}
+.source{margin-top:24px;font-size:15px}
+.lab{background:var(--wash);padding-block:clamp(48px,5.5vw,90px);border-block:1px solid var(--line)}
+.lab>.wrap{max-width:1060px}
+.lab .kicker{margin-bottom:20px}
+#outputs{padding:75px 0 40px}
+#outputs h2{margin-bottom:35px}
+.next{padding:50px 0;border-top:1px solid var(--line)}
+.next a{display:flex;align-items:center;gap:18px;flex-wrap:wrap;font:450 clamp(27px,2.6vw,42px)/1.1 var(--serif);letter-spacing:-.03em;text-decoration:none}
+.next .kicker{width:100%}
+@media(max-width:925px){.project,article{grid-template-columns:1fr;gap:36px}.project h1{max-width:22ch}.project p{max-width:60ch}aside h2{font-size:25px}aside a{margin:0}}
+@media(max-width:500px){.project h1{font-size:clamp(37px,10.6vw,46px);margin-top:21px}.project{padding:36px 0}.buttons{gap:9px}.buttons a{font-size:14px;padding-inline:12px}.kicker{font-size:10px;gap:9px}.body{font-size:17px}}
+</style>

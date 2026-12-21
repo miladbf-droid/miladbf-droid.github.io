@@ -1,0 +1,434 @@
+---
+import { curve, describeBalance, describeChange, simulate, STEPS } from '../lib/reservoir';
+
+const run = simulate();
+const index = run.outflowPeak;
+const initial = run.steps[index]!;
+const line = curve(run, 'outflow');
+---
+
+<section id="experiment" aria-labelledby="experiment-heading">
+  <h2 id="experiment-heading">How does storage change a flow peak?</h2>
+  <p class="explanation">
+    A reservoir fills when water enters faster than it leaves.
+    A longer storage time spreads out the release, lowering and delaying the peak.
+  </p>
+  <figure>
+    <figcaption>
+      <span>Illustrative simulation using synthetic inflow</span>
+      <button id="reset-flow" type="button" hidden>
+        <svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <path d="M2 3v5h5 M2.2 8a6.6 6.6 0 1 1 1.6 5.4"/>
+        </svg>
+        Reset
+      </button>
+    </figcaption>
+    <div class="simulation">
+      <div id="flow-controls" hidden>
+        <label for="storage-time">Storage time constant <span id="primary-hours" aria-hidden="true">{run.hours} h</span></label>
+        <input id="storage-time" type="range" min="1" max="24" step="1" value={run.hours} />
+        <div class="extremes" aria-hidden="true"><span>1 h</span><span>24 h</span></div>
+        <label class="toggle"><input type="checkbox" id="compare-flow" />Compare two settings</label>
+        <div id="comparison" hidden>
+          <label for="second-time">Second time constant <span id="secondary-hours" aria-hidden="true">12 h</span></label>
+          <input id="second-time" type="range" min="1" max="24" step="1" value="12" />
+        </div>
+      </div>
+      <div class="chart">
+        <div class="chart-key">
+          <span class="axis-name">Flow (m³/s)</span>
+          <span class="series incoming">Inflow</span>
+          <span class="series primary">Outflow · <span data-primary>{run.hours} h</span></span>
+          <span class="series secondary" data-extra hidden>Outflow · <span data-secondary>12 h</span></span>
+        </div>
+        <div class="plot">
+          {[0, 25, 50, 75, 100].map(tick =>
+            <span aria-hidden="true" class="horizontal" style={`bottom:${tick}%`}><span>{tick}</span></span>
+          )}
+          {[0, 12, 24, 36, 48, 60, 72, 84, 96].map(tick =>
+            <span aria-hidden="true" class="tick" data-minor={tick % 24 !== 0 || undefined}
+              style={`left:${tick / 96 * 100}%`}>{tick}</span>
+          )}
+          <span class="cutoff" aria-hidden="true"></span>
+          <svg class="graph" viewBox={`0 0 ${STEPS * 2} 100`} preserveAspectRatio="none"
+            role="img" aria-label="Reservoir inflow and outflow over 96 hours" aria-describedby="flow-results">
+            <path id="storage-fill" fill="currentColor" opacity="0.08" d={`${line} V100 H1 Z`} />
+            <path class="pulse" d={curve(run, 'inflow')} />
+            <path id="outflow-a" d={line} />
+            <path id="outflow-b" data-extra />
+          </svg>
+          <div id="tracking" hidden>
+            <span id="spot-in"></span><span id="spot-a"></span><span id="spot-b" data-extra hidden></span>
+          </div>
+          <span class="cutoff-label" aria-hidden="true">Inflow stops at 24 h</span>
+          <input type="range" id="inspect-flow" min="0" max={STEPS - 1} step="1" value={index}
+            aria-label="Inspect flow by 15-minute interval" aria-describedby="flow-instructions" hidden />
+        </div>
+        <div class="elapsed">Elapsed time (hours)</div>
+        <div id="flow-readout" hidden>
+          <span id="flow-time"></span>
+          <span>Inflow <b id="sample-in">{initial.inflow.toFixed(1)}</b></span>
+          <span>Outflow <b id="sample-a">{initial.outflow.toFixed(1)}</b></span>
+          <span data-extra hidden>Second <b id="sample-b"></b></span>
+          <span>m³/s</span>
+        </div>
+        <p id="flow-instructions" hidden>Point, tap or use the arrow keys to inspect 15-minute intervals.</p>
+      </div>
+      <div id="flow-results" aria-live="polite" aria-atomic="true">
+        <div>
+          <span class="series primary">Peak outflow · <span data-primary>{run.hours} h</span></span>
+          <strong id="peak-a">{run.peakFlow.toFixed(1)} m³/s</strong>
+          <p id="change-a">{describeChange(run)}</p>
+        </div>
+        <div data-extra hidden>
+          <span class="series secondary">Peak outflow · <span data-secondary>12 h</span></span>
+          <strong id="peak-b"></strong>
+          <p id="change-b"></p>
+        </div>
+      </div>
+      <p class="caveat">This idealized model omits operating rules. Real reservoirs may hold
+        water for irrigation or release it to make room for a flood.</p>
+    </div>
+    <details>
+      <summary>Model assumptions and water balance</summary>
+      <p>
+        Inflow rises linearly from zero to 100 m³/s at hour 12, falls to zero at hour 24
+        and stays there until hour 96. Each 15-minute interval uses its midpoint inflow.
+        The two highest sampled inflows are equal at {run.steps[run.inflowPeak]!.inflow.toFixed(1)} m³/s.
+        The comparison uses the first maximum of each series on this same grid.
+      </p>
+      <p>
+        The reservoir starts empty. Instantaneous outflow equals storage in m³ divided by
+        the time constant <i>K</i> in seconds. For each 900-second step with inflow <i>I</i>
+        and initial storage <i>S</i>, the final storage is
+        <i>S</i> × exp(−900/<i>K</i>) + <i>I K</i> × (1 − exp(−900/<i>K</i>)).
+        The graph shows mean outflow for each interval, calculated as inflow minus the
+        change in storage divided by 900 seconds.
+      </p>
+      <p>
+        <b>Water balance at 96 hours.</b> Total inflow is 4,320,000 m³.
+        The volume released plus any water still in storage equals that input.
+      </p>
+      <p id="balance-a">{describeBalance(run)}</p>
+      <p id="balance-b" data-extra hidden></p>
+    </details>
+  </figure>
+</section>
+
+<script>
+  import { curve, describeBalance, describeChange, DT, simulate, STEPS, type Run } from '../lib/reservoir';
+
+  const root = document.querySelector<HTMLElement>('#experiment')!;
+  const find = <T extends Element = HTMLElement>(id: string) => root.querySelector<T>('#' + id)!;
+  const control = (id: string) => find<HTMLInputElement>(id);
+  const primary = control('storage-time');
+  const secondary = control('second-time');
+  const compare = control('compare-flow');
+  const inspect = control('inspect-flow');
+  const tracking = find('tracking');
+  const reset = find('reset-flow');
+
+  let a: Run;
+  let b: Run | undefined;
+  let followPeak = true;
+
+  function clock(index: number) {
+    const minutes = index * DT / 60;
+    return Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0');
+  }
+
+  function inspectInterval() {
+    const i = inspect.valueAsNumber;
+    const step = a.steps[i]!;
+    const interval = clock(i) + '–' + clock(i + 1);
+    const incoming = step.inflow.toFixed(1);
+    const outgoing = step.outflow.toFixed(1);
+    tracking.style.left = (i + 0.5) / STEPS * 100 + '%';
+    find('spot-in').style.bottom = step.inflow + '%';
+    find('spot-a').style.bottom = step.outflow + '%';
+    find('flow-time').textContent = interval;
+    find('sample-in').textContent = incoming;
+    find('sample-a').textContent = outgoing;
+    let text = `${interval} elapsed. Inflow ${incoming}, outflow ${outgoing}`;
+    if (b) {
+      const other = b.steps[i]!.outflow;
+      find('spot-b').style.bottom = other + '%';
+      find('sample-b').textContent = other.toFixed(1);
+      text += `, second outflow ${other.toFixed(1)}`;
+    }
+    inspect.setAttribute('aria-valuetext', text + ' cubic metres per second.');
+  }
+
+  function draw(run: Run, key: 'a' | 'b') {
+    const first = key === 'a';
+    const name = first ? 'primary' : 'secondary';
+    (first ? primary : secondary).setAttribute('aria-valuetext', run.hours === 1 ? '1 hour' : run.hours + ' hours');
+    find(name + '-hours').textContent = run.hours + ' h';
+    root.querySelectorAll('[data-' + name + ']').forEach(label => label.textContent = run.hours + ' h');
+    const path = curve(run, 'outflow');
+    find('outflow-' + key).setAttribute('d', path);
+    if (first) find('storage-fill').setAttribute('d', path + ' V100 H1 Z');
+    find('peak-' + key).textContent = run.peakFlow.toFixed(1) + ' m³/s';
+    find('change-' + key).textContent = describeChange(run);
+    find('balance-' + key).textContent = describeBalance(run);
+  }
+
+  function update() {
+    a = simulate(primary.valueAsNumber);
+    b = compare.checked ? simulate(secondary.valueAsNumber) : undefined;
+    find('comparison').hidden = !b;
+    root.querySelectorAll('[data-extra]').forEach(el => el.toggleAttribute('hidden', !b));
+    draw(a, 'a');
+    if (b) draw(b, 'b');
+    if (followPeak) inspect.valueAsNumber = a.outflowPeak;
+    inspectInterval();
+  }
+
+  primary.addEventListener('input', update);
+  secondary.addEventListener('input', update);
+  compare.addEventListener('change', () => {
+    if (compare.checked && secondary.value === primary.value) {
+      secondary.value = primary.value === '12' ? '6' : '12';
+    }
+    update();
+  });
+  reset.addEventListener('click', () => {
+    primary.value = primary.defaultValue;
+    secondary.value = secondary.defaultValue;
+    compare.checked = false;
+    followPeak = true;
+    update();
+  });
+  inspect.addEventListener('input', () => {
+    followPeak = false;
+    inspectInterval();
+  });
+  inspect.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse' || event.buttons) return;
+    const rect = inspect.getBoundingClientRect();
+    const i = Math.floor(STEPS * (event.clientX - rect.left) / rect.width);
+    inspect.valueAsNumber = Math.max(0, Math.min(STEPS - 1, i));
+    followPeak = false;
+    inspectInterval();
+  });
+  update();
+  for (const element of [reset, find('flow-controls'), inspect, tracking, find('flow-readout'), find('flow-instructions')]) {
+    element.hidden = false;
+  }
+</script>
+
+<style>
+  #experiment {
+    container-type: inline-size;
+    margin-block: clamp(3rem, 7vw, 6rem);
+    color: var(--ink);
+    font: 1rem/1.5 var(--sans);
+  }
+  [hidden] { display: none !important; }
+  p, figure { margin: 0; }
+  .explanation { max-width: 66ch; font-size: 1.08rem; margin-block: 1rem 1.6rem; }
+  figure {
+    --pad: clamp(1rem, 3.2cqi, 2rem);
+    --field: color-mix(in srgb, var(--water) 4%, var(--paper));
+    border-block: 1px solid var(--water);
+    padding-inline: var(--pad);
+    background: var(--field);
+  }
+  figcaption, label, .extremes, .chart-key, #flow-readout {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .4rem;
+  }
+  figcaption {
+    min-height: 3.75rem;
+    padding-block: .4rem;
+    border-bottom: 1px solid var(--line);
+    gap: 1rem;
+    font: 500 .82rem/1.4 var(--mono);
+    color: var(--water);
+  }
+  #reset-flow {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    min-height: 44px;
+    padding: .5rem 0 .5rem .5rem;
+    border: none;
+    background: none;
+    color: var(--water);
+    font: 600 .93rem var(--sans);
+    cursor: pointer;
+  }
+  #reset-flow:hover { color: var(--copper); }
+  #reset-flow { flex: none; }
+  .simulation {
+    display: grid;
+    grid-template-columns: 29% minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    column-gap: 5%;
+    padding-block: var(--pad);
+  }
+  label { font: 600 .98rem/1.4 var(--sans); cursor: pointer; min-height: 1.7rem; }
+  label span { white-space: nowrap; color: var(--water); font-family: var(--mono); }
+  input {
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    width: 100%;
+    height: 44px;
+    display: block;
+    cursor: pointer;
+    accent-color: var(--water);
+  }
+  input:focus-visible, button:focus-visible, summary:focus-visible, .plot:has(:focus-visible) {
+    outline: 2px solid var(--copper);
+    outline-offset: 4px;
+  }
+  input[type="range"]:focus-visible { outline-offset: -2px; }
+  .extremes { margin: .1rem 0 .45rem; font: .79rem var(--mono); }
+  .toggle { min-height: 44px; justify-content: start; gap: .6rem; font-weight: 500; }
+  .toggle input { flex: 0 0 1.15rem; height: 1.15rem; }
+  #comparison { padding-top: .4rem; }
+  #comparison input { accent-color: var(--ink); }
+  #flow-results { grid-column: 1; align-self: start; }
+  #flow-results > div {
+    border-top: 1px solid var(--line);
+    margin-top: 1rem;
+    padding-top: 1rem;
+    font-size: .95rem;
+  }
+  #flow-results strong { display: block; font: 450 2.35rem/1.1 var(--serif); margin-block: .6rem .25rem; }
+  .chart {
+    grid-area: 1 / 2 / 4 / 3;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+  }
+  .chart-key { flex-wrap: wrap; justify-content: start; gap: .2rem 1.1rem; font-size: .9rem; }
+  .axis-name { margin-right: auto; font-weight: 600; }
+  .series { white-space: nowrap; font-weight: 500; }
+  .series::before {
+    content: '';
+    display: inline-block;
+    width: 1.6rem;
+    margin-right: .4rem;
+    border-top: 3px solid currentColor;
+    vertical-align: middle;
+  }
+  .incoming, #sample-in { color: var(--copper); }
+  .incoming::before { border-top-style: dashed; border-width: 2px; }
+  .primary, #sample-a { color: var(--water); }
+  .secondary::before { border-top-style: dotted; }
+  .plot {
+    position: relative;
+    margin: 1.75rem .85rem 2.4rem 2.35rem;
+    font: .79rem/1 var(--mono);
+    height: clamp(12rem, 31cqi, 18rem);
+  }
+  .horizontal, .tick, .horizontal span, #tracking, #tracking span { position: absolute; }
+  .horizontal { width: 100%; left: 0; border-bottom: 1px solid var(--line); }
+  .horizontal:first-child { border-color: var(--ink); }
+  .horizontal span { right: calc(100% + .65rem); transform: translateY(-50%); }
+  .cutoff, .cutoff-label { position: absolute; top: 12.5%; left: 25%; }
+  .cutoff { bottom: 0; border-left: 1px dashed var(--copper); }
+  .cutoff-label {
+    transform: translateY(-50%);
+    padding-inline: .45rem;
+    margin-left: 1px;
+    font: .83rem/1.3 var(--sans);
+    color: var(--copper);
+    background: var(--field);
+  }
+  .tick { top: calc(100% + .7rem); transform: translateX(-50%); }
+  .tick::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + .35rem);
+    height: .35rem;
+    border-left: 1px solid;
+  }
+  .graph, #inspect-flow { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .graph { color: var(--water); overflow: visible; }
+  .graph path:not(#storage-fill) {
+    fill: none;
+    stroke: currentColor;
+    vector-effect: non-scaling-stroke;
+    stroke-width: 3;
+    stroke-linejoin: round;
+  }
+  .graph .pulse { color: var(--copper); stroke-dasharray: 6 4; }
+  .graph path.pulse:not(#storage-fill) { stroke-width: 2; }
+  #outflow-b { color: var(--ink); stroke-dasharray: .1 6; stroke-linecap: round; }
+  #tracking { top: 0; bottom: 0; border-left: 1px solid var(--ink); }
+  #tracking span {
+    left: -.5px;
+    border-radius: 100%;
+    height: 11px;
+    width: 11px;
+    transform: translate(-50%, 50%);
+    background: var(--ink);
+    border: 2px solid var(--paper);
+  }
+  #tracking #spot-in { background: var(--copper); }
+  #tracking #spot-a { background: var(--water); }
+  /* The entire plotting area acts as a native slider, with the vertical
+     cursor and dots taking the place of its built-in thumb. */
+  #inspect-flow { appearance: none; opacity: 0; cursor: crosshair; touch-action: pan-y; }
+  #inspect-flow::-webkit-slider-thumb { appearance: none; height: 100%; width: 1px; }
+  #inspect-flow::-moz-range-thumb { height: 100%; width: 1px; border: 0; }
+  .elapsed { align-self: center; margin-left: 1.5rem; font-size: .87rem; }
+  #flow-readout {
+    margin-top: 1rem;
+    padding-block: .75rem;
+    flex-wrap: wrap;
+    justify-content: start;
+    gap: .2rem 1rem;
+    border-block: 1px solid var(--line);
+    font-size: .88rem;
+  }
+  #flow-readout span { white-space: nowrap; }
+  #flow-readout b, #flow-time { font: 500 .85rem var(--mono); }
+  #flow-time { margin-right: auto; }
+  #flow-instructions { margin-top: .7rem; font-size: .84rem; }
+  .caveat {
+    grid-column: 1;
+    border-top: 1px solid var(--line);
+    padding-top: 1rem;
+    margin-top: 1rem;
+    color: var(--mute, var(--ink));
+    font-size: .87rem;
+  }
+  details { border-top: 1px solid var(--line); }
+  summary { padding-block: 1rem; color: var(--water); font-weight: 600; cursor: pointer; }
+  details p { font-size: .95rem; margin-bottom: 1rem; max-width: 74ch; }
+  @container (width > 48rem) {
+    .simulation:has(#compare-flow:checked) .chart { grid-row: 1 / 3; justify-content: start; }
+    .simulation:has(#compare-flow:checked) .caveat { grid-area: 3 / 2; }
+    .simulation:has(#compare-flow:checked) #flow-results { grid-row: 2 / 4; }
+  }
+  @container (max-width: 48rem) {
+    .simulation { display: flex; flex-direction: column; gap: 1rem; }
+    .chart-key { gap: .25rem .95rem; }
+    #flow-results { display: flex; gap: 1.25rem; flex-wrap: wrap; width: 100%; }
+    #flow-results > div { flex: 1 1 13rem; margin-top: 0; }
+    .caveat { margin-top: 0; }
+  }
+  @container (max-width: 31rem) {
+    [data-minor] { display: none; }
+    .axis-name, #flow-time { width: 100%; }
+    .chart-key, #flow-readout { gap: .25rem .75rem; font-size: .84rem; }
+    .chart-key .series::before { width: 1.2rem; }
+    .plot { margin-inline: 1.95rem .6rem; }
+    .horizontal span { right: calc(100% + .35rem); }
+    figcaption { font-size: .75rem; }
+  }
+  @media print {
+    #flow-controls, #flow-instructions, #reset-flow, #inspect-flow, #tracking, #flow-readout { display: none; }
+    .simulation { display: block; }
+    .graph, .series { print-color-adjust: exact; }
+    .chart, #flow-results { break-inside: avoid; }
+  }
+</style>
