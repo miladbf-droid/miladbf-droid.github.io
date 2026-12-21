@@ -4,6 +4,7 @@ interface Profile {
   role: string
   school: string
   institution: string
+  universityProfile: string
   location: string
   email: string
   links: { label: string; url: string }[]
@@ -17,6 +18,7 @@ export const profile: Profile = {
   role: 'Ph.D. Student in Environment and Sustainability',
   school: 'School for Environment and Sustainability',
   institution: 'University of Michigan',
+  universityProfile: 'https://seas.umich.edu/research/phd-profiles/milad-basirifard',
   location: 'Ann Arbor, MI, USA',
   email: 'miladbf@umich.edu',
   links: [
