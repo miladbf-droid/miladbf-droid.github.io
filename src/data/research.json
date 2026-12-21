@@ -1,0 +1,304 @@
+{
+  "defaultNode": "ml",
+  "author": "Basirifard, M.",
+  "topics": [
+    {
+      "id": "reservoirs",
+      "name": "Reservoirs",
+      "description": "How storage, inflow and day-to-day releases shape downstream flow."
+    },
+    {
+      "id": "quality",
+      "name": "Water quality",
+      "abbr": "Quality",
+      "description": "How measurements and models describe water in treatment systems, aquifers and coastal environments."
+    },
+    {
+      "id": "demand",
+      "name": "Water demand",
+      "abbr": "Demand",
+      "description": "How irrigation needs and agricultural decisions interact with the water available from a reservoir."
+    },
+    {
+      "id": "hydrology",
+      "name": "Hydrology",
+      "description": "How water moves through natural and managed systems, from river basins to aquifers."
+    },
+    {
+      "id": "treatment",
+      "name": "Wastewater",
+      "description": "How treatment processes respond to changes in the water entering a plant."
+    }
+  ],
+  "methods": [
+    {
+      "id": "ml",
+      "name": "Machine learning",
+      "abbr": "ML",
+      "description": "Learning relationships from observations to model releases or predict treatment performance."
+    },
+    {
+      "id": "lstm-model",
+      "name": "LSTM",
+      "description": "A long short-term memory network uses sequences of observations to represent how past conditions influence a current response."
+    },
+    {
+      "id": "state-space",
+      "name": "State space",
+      "description": "Deep state space models carry information forward through a sequence to represent daily releases."
+    },
+    {
+      "id": "optimization",
+      "name": "Optimization",
+      "description": "Searching for operating policies or allocations that balance competing objectives."
+    },
+    {
+      "id": "agents",
+      "name": "Agent-based modeling",
+      "abbr": "Agents",
+      "description": "Representing individual farmers and their decisions to estimate agricultural water demand."
+    },
+    {
+      "id": "features",
+      "name": "Feature selection",
+      "abbr": "Features",
+      "description": "Testing which input measurements help a model predict an outcome."
+    },
+    {
+      "id": "geospatial",
+      "name": "GIS",
+      "description": "Geographic information systems organize and analyze spatial data for water resources studies."
+    },
+    {
+      "id": "coherens",
+      "name": "COHERENS",
+      "description": "A coastal model used to compare simulated changes in water temperature with field measurements."
+    },
+    {
+      "id": "tuning",
+      "name": "Model tuning",
+      "abbr": "Tuning",
+      "description": "Choosing the settings used to train a model, then evaluating how closely its outputs match observations."
+    }
+  ],
+  "works": [
+    {
+      "id": "lstm",
+      "type": "Article",
+      "year": 2026,
+      "shortTitle": "Tuning LSTM models for reservoir releases",
+      "title": "A hyperparameter tuning strategy for an LSTM model to simulate reservoir outflows: large-scale evaluation across 441 dams in the CONUS",
+      "authors": ["Basirifard, M.", "Zhang, J.", "Cao, J.", "Liu, X.", "Hong, Y.", "Yang, T."],
+      "venue": "Journal of Hydrology",
+      "volume": 679,
+      "pages": "136204",
+      "doi": "10.1016/j.jhydrol.2026.136204",
+      "project": "reservoir-releases",
+      "topicIds": ["reservoirs", "hydrology"],
+      "methodIds": ["ml", "lstm-model", "tuning"],
+      "keywords": ["Reservoir releases", "Deep learning", "Bayesian optimization"]
+    },
+    {
+      "id": "sanmbr",
+      "type": "Article",
+      "year": 2026,
+      "shortTitle": "Bioreactors under phenolic shock loads",
+      "title": "Data-driven prediction of SAnMBR performance under phenolic shock loads: a comparative machine learning study",
+      "authors": ["Mousazadehgavan, M.", "Abdullhadi, B.", "Basirifard, M.", "Malekdar, F.", "Shahi Jouneghani, M.", "Kamyab Rudsari, A.", "Ghanbari, R."],
+      "venue": "Earth Systems and Environment",
+      "volume": 10,
+      "pages": "12607–12623",
+      "doi": "10.1007/s41748-026-01254-9",
+      "project": "water-quality",
+      "open": "https://link.springer.com/article/10.1007/s41748-026-01254-9",
+      "topicIds": ["quality", "treatment"],
+      "methodIds": ["ml"],
+      "keywords": ["Wastewater treatment", "Bioreactors"]
+    },
+    {
+      "id": "mamba",
+      "type": "Article",
+      "year": 2025,
+      "shortTitle": "Simulating reservoir releases with Mamba",
+      "title": "A Mamba-type of deep state space model for reservoir release simulation with a large-scale verification over 441 dams across CONUS",
+      "authors": ["Zhang, J.", "Yue, H.", "Basirifard, M.", "Cao, J.", "Yang, T."],
+      "venue": "Journal of Hydrology",
+      "volume": 662,
+      "pages": "134145",
+      "doi": "10.1016/j.jhydrol.2025.134145",
+      "project": "reservoir-releases",
+      "open": "https://www.sciencedirect.com/science/article/am/pii/S0022169425014830",
+      "topicIds": ["reservoirs"],
+      "methodIds": ["ml", "state-space"],
+      "keywords": ["Reservoir releases", "Deep learning"]
+    },
+    {
+      "id": "electrochemical",
+      "type": "Article",
+      "year": 2025,
+      "shortTitle": "AI in electrochemical water treatment",
+      "title": "The critical role of artificial intelligence in optimizing electrochemical processes for water and wastewater remediation: a state-of-the-art review",
+      "authors": ["Mousazadehgavan, M.", "Hajalifard, Z.", "Basirifard, M.", "Afsharghoochani, S.", "Mirkhalafi, S.", "Kabdaşlı, I.", "Hashim, K.", "Nakouti, I."],
+      "venue": "ACS ES&T Water",
+      "volume": 5,
+      "issue": 6,
+      "pages": "2793–2811",
+      "doi": "10.1021/acsestwater.5c00238",
+      "project": "water-quality",
+      "open": "https://researchonline.ljmu.ac.uk/id/eprint/26562/",
+      "topicIds": ["quality", "treatment"],
+      "methodIds": ["ml"],
+      "keywords": ["Wastewater treatment", "Review"]
+    },
+    {
+      "id": "karaj",
+      "type": "Article",
+      "year": 2022,
+      "shortTitle": "Irrigation and supply at Karaj Reservoir",
+      "title": "Increasing agricultural resilience through combined supply and demand management (Case study: Karaj Reservoir Dam, Iran)",
+      "authors": ["Yoosefdoost, I.", "Basirifard, M.", "Álvarez-García, J.", "del Río-Rama, M. de la C."],
+      "venue": "Agronomy",
+      "volume": 12,
+      "issue": 9,
+      "pages": "1997",
+      "doi": "10.3390/agronomy12091997",
+      "project": "water-demand",
+      "open": "https://www.mdpi.com/2073-4395/12/9/1997",
+      "topicIds": ["demand", "reservoirs"],
+      "methodIds": ["optimization"],
+      "keywords": ["Irrigation", "Climate change", "Agriculture"]
+    },
+    {
+      "id": "operations",
+      "type": "Article",
+      "year": 2022,
+      "shortTitle": "Optimizing reservoir operation policies",
+      "title": "Reservoir operation management with new multi-objective (MOEPO) and metaheuristic (EPO) algorithms",
+      "authors": ["Yoosefdoost, I.", "Basirifard, M.", "Álvarez-García, J."],
+      "venue": "Water",
+      "volume": 14,
+      "issue": 15,
+      "pages": "2329",
+      "doi": "10.3390/w14152329",
+      "project": "water-demand",
+      "open": "https://www.mdpi.com/2073-4441/14/15/2329",
+      "topicIds": ["reservoirs", "demand"],
+      "methodIds": ["optimization"],
+      "keywords": ["Reservoir operations", "Climate change"]
+    },
+    {
+      "id": "nitrogen",
+      "type": "Article",
+      "year": 2021,
+      "shortTitle": "Predicting total nitrogen in wastewater",
+      "title": "Comparative study on total nitrogen prediction in wastewater treatment plant and effect of various feature selection methods on machine learning algorithms performance",
+      "authors": ["Bagherzadeh, F.", "Mehrani, M.-J.", "Basirifard, M.", "Roostaei, J."],
+      "venue": "Journal of Water Process Engineering",
+      "volume": 41,
+      "pages": "102033",
+      "doi": "10.1016/j.jwpe.2021.102033",
+      "project": "water-quality",
+      "open": "https://cdr.lib.unc.edu/concern/articles/jw827r448",
+      "topicIds": ["treatment", "quality"],
+      "methodIds": ["ml", "features"],
+      "keywords": ["Wastewater treatment"]
+    },
+    {
+      "id": "farmers",
+      "type": "Preprint",
+      "year": 2023,
+      "shortTitle": "Estimating agricultural water demand",
+      "title": "An agent-based model for determining the agriculture demand based on farmers’ socio-economic characteristics",
+      "authors": ["Basirifard, M.", "Yoosefdoost, I."],
+      "venue": "Preprints",
+      "doi": "10.20944/preprints202311.1628.v1",
+      "project": "water-demand",
+      "open": "https://www.preprints.org/manuscript/202311.1628/v1",
+      "topicIds": ["demand"],
+      "methodIds": ["agents"],
+      "keywords": ["Agriculture"]
+    },
+    {
+      "id": "qgis",
+      "type": "Book",
+      "shortTitle": "QGIS for water resources and hydrology",
+      "title": "Application of QGIS in Water Resources and Hydrology",
+      "authors": [],
+      "venue": "Salehian Publication",
+      "detail": "ISBN 978-622-214-710-5",
+      "topicIds": ["hydrology"],
+      "methodIds": ["geospatial"],
+      "keywords": ["Geospatial analysis"]
+    },
+    {
+      "id": "agu-tuning",
+      "type": "Conference",
+      "year": 2025,
+      "shortTitle": "Tuning models across 441 dams",
+      "title": "Comparative AI techniques for reservoir outflow prediction: hyperparameter tuning and large-scale validation across 441 dams in CONUS",
+      "authors": ["Basirifard, M.", "Zhang, J.", "Cao, J.", "Yang, T."],
+      "venue": "AGU Annual Meeting",
+      "detail": "New Orleans, LA. Session H106, abstract 1939472",
+      "project": "reservoir-releases",
+      "topicIds": ["reservoirs"],
+      "methodIds": ["ml", "tuning"],
+      "keywords": ["Reservoir releases"]
+    },
+    {
+      "id": "agu-features",
+      "type": "Conference",
+      "year": 2025,
+      "shortTitle": "Choosing inputs for outflow prediction",
+      "title": "Comparative analysis of ML and DL models for reservoir outflow prediction: hyperparameter tuning and feature selection across 441 CONUS dams",
+      "authors": ["Basirifard, M.", "Zhang, J.", "Cao, J.", "Yang, T."],
+      "venue": "AGU Annual Meeting",
+      "detail": "New Orleans, LA. Session H037, abstract 1939796",
+      "project": "reservoir-releases",
+      "topicIds": ["reservoirs"],
+      "methodIds": ["ml", "tuning", "features"],
+      "keywords": ["Reservoir releases", "Deep learning"]
+    },
+    {
+      "id": "agu-state-space",
+      "type": "Conference",
+      "year": 2025,
+      "shortTitle": "Daily releases with a state space model",
+      "title": "A deep state space model for daily reservoir release simulation over the CONUS",
+      "authors": ["Zhang, J.", "Basirifard, M.", "Cao, J.", "Yang, T."],
+      "venue": "AGU Annual Meeting",
+      "detail": "New Orleans, LA. H33D-05",
+      "project": "reservoir-releases",
+      "url": "https://studio.m-anage.com/agu/agu25/meetingapp.cgi/Session/264426",
+      "topicIds": ["reservoirs"],
+      "methodIds": ["state-space"],
+      "keywords": ["Reservoir releases", "Machine learning", "Deep learning"]
+    },
+    {
+      "id": "sarvestan",
+      "type": "Conference",
+      "year": 2023,
+      "shortTitle": "Water quality and quantity in the Sarvestan Aquifer",
+      "title": "Quantitative and qualitative analysis of the Sarvestan Aquifer to achieve Sustainable Development Goals (SDGs)",
+      "authors": ["Basirifard, M.", "Ardestani, M."],
+      "venue": "First Conference of Architecture, Civil Engineering, Agriculture, Mining, and Environment",
+      "detail": "In Persian",
+      "topicIds": ["quality", "hydrology"],
+      "methodIds": [],
+      "keywords": ["Groundwater", "Sustainability"]
+    },
+    {
+      "id": "thermal",
+      "type": "Conference",
+      "year": 2020,
+      "shortTitle": "Thermal effluent at Bandar Abbas",
+      "title": "Evaluation of the COHERENS model for the impact of thermal effluent from Bandar Abbas Power Plant on water temperature changes: a comparison with field data",
+      "authors": ["Basirifard, M.", "Behrouz, M."],
+      "venue": "First International Engineering & Innovation Conference, University of Tabriz",
+      "detail": "In Persian",
+      "project": "water-quality",
+      "topicIds": ["quality"],
+      "methodIds": ["coherens"],
+      "keywords": ["Thermal pollution", "Coastal modeling"]
+    }
+  ]
+}

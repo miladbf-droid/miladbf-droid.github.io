@@ -1,0 +1,175 @@
+.reservoir-lab {
+  max-width: 1120px;
+  --subtle: var(--muted, var(--mute));
+  --quiet: var(--soft, var(--wash));
+}
+.reservoir-lab .lab-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .7rem 2rem;
+  justify-content: space-between;
+  align-items: end;
+  padding-block: clamp(2rem, 4.5vw, 4.7rem) clamp(1.3rem, 2.3vw, 2rem);
+  border-bottom: 1px solid var(--line);
+}
+.reservoir-lab h1 { font-size: clamp(2.65rem, 5.5vw, 4.8rem); letter-spacing: -.045em; }
+.reservoir-lab .lab-disclaimer {
+  color: var(--subtle);
+  font-size: .89rem;
+  display: flex;
+  align-items: center;
+  gap: .6em;
+  margin-top: .7rem;
+}
+.reservoir-lab .lab-disclaimer::before {
+  content: '';
+  background: var(--copper);
+  width: .52em;
+  height: .52em;
+}
+.reservoir-lab .lab-heading a,
+.reservoir-lab .trade-values a {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: .6em;
+  font-size: .93rem;
+  font-weight: 550;
+  text-decoration: none;
+}
+.reservoir-lab .lab-heading a:hover,
+.reservoir-lab .trade-values a:hover { text-decoration: underline; }
+.reservoir-lab .lab-heading a span,
+.reservoir-lab .trade-values a span { color: var(--copper); font-size: 1.2em; }
+.reservoir-lab #experiment { margin-block: clamp(1.8rem,2.7vw,3.3rem) clamp(3rem,6.7vw,6rem); }
+.reservoir-lab #experiment-heading,
+.reservoir-lab #trade-title { font-size: clamp(1.8rem,3.05vw,2.7rem); letter-spacing: -.035em; }
+.reservoir-lab #pareto { margin-bottom: clamp(3rem,6.7vw,6rem); }
+.reservoir-lab #pareto .kicker { margin-bottom: 1rem; }
+.reservoir-lab #trade-title + p { max-width: 69ch; margin-block: 1rem 1.5rem; font-size: 1.05rem; }
+.reservoir-lab .trade-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(1.5rem, 4.5vw, 4.5rem);
+  padding: clamp(1rem, 2.6vw, 2rem);
+  border-block: 1px solid var(--water);
+  background: color-mix(in srgb, var(--water) 4%, var(--paper));
+}
+.reservoir-lab #pareto figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem 1.1rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: .8rem;
+  font: 500 .79rem/1.4 var(--mono);
+  color: var(--water);
+}
+.reservoir-lab #run-comparison {
+  display: inline-flex;
+  align-items: center;
+  gap: .35em;
+  font: 550 .9rem/1.3 var(--sans);
+  min-height: 42px;
+  padding-right: .1em;
+}
+.reservoir-lab #run-comparison span { font-size: 1.2em; }
+.reservoir-lab #lab-chart {
+  width: 100%;
+  margin-block: 1.5rem .8rem;
+  overflow: visible;
+  user-select: none;
+}
+.reservoir-lab .trade-axes line { stroke: var(--line); }
+.reservoir-lab .trade-axes path { stroke: var(--ink); }
+.reservoir-lab .trade-axes text,
+.reservoir-lab .trade-annotation { fill: var(--subtle); font: 500 14px var(--mono); }
+.reservoir-lab .trade-annotation { pointer-events: none; }
+.reservoir-lab .trade-axes .trade-label { fill: var(--ink); font: 550 16px var(--sans); }
+.reservoir-lab #lab-front { stroke: var(--water); stroke-width: 2; }
+.reservoir-lab .trade-point {
+  fill: var(--water);
+  stroke: var(--paper);
+  stroke-width: 1.4;
+  cursor: pointer;
+}
+.reservoir-lab .trade-point:hover,
+.reservoir-lab .trade-point.selected { fill: var(--copper); }
+.reservoir-lab #trade-mark,
+.reservoir-lab #second-mark { pointer-events: none; stroke: var(--copper); stroke-width: 2; }
+.reservoir-lab #second-mark { stroke: var(--ink); stroke-dasharray: 4 2; }
+.reservoir-lab #trade-instructions { color: var(--subtle); font-size: .86rem; line-height: 1.5; }
+.reservoir-lab .trade-values label { display: block; font-weight: 550; }
+.reservoir-lab #trade-setting {
+  margin-block: .5rem 1.2rem;
+  min-height: 44px;
+  width: 100%;
+  padding: .4rem .6rem;
+  border: 1px solid var(--water);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+.reservoir-lab .trade-values dt {
+  padding-top: .75rem;
+  border-top: 1px solid var(--line);
+  font-size: .9rem;
+  font-weight: 500;
+  color: var(--subtle);
+}
+.reservoir-lab .trade-values dd {
+  margin: .18rem 0 .85rem;
+  font: 450 clamp(1.5rem, 2.7vw, 2.22rem)/1.23 var(--serif);
+  letter-spacing: -.025em;
+  font-variant-numeric: tabular-nums;
+}
+.reservoir-lab .trade-explainer { margin-top: 1.5rem; max-width: 76ch; }
+.reservoir-lab #trade-status { font-size: .9rem; color: var(--subtle); }
+.reservoir-lab #trade-status:not(:empty) { margin-top: .8rem; }
+.reservoir-lab #trade-table { margin-block: 1.5rem; border-block: 1px solid var(--line); }
+.reservoir-lab #trade-table summary { padding-block: 1rem; font-weight: 550; color: var(--water); }
+.reservoir-lab #trade-table summary:hover { color: var(--copper); }
+.reservoir-lab #trade-table p { max-width: 75ch; font-size: .94rem; }
+.reservoir-lab .trade-scroll { max-height: 430px; overflow: auto; margin-block: 1rem; }
+.reservoir-lab .trade-scroll:focus-visible { outline-offset: -3px; }
+.reservoir-lab table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .95rem; }
+.reservoir-lab th,
+.reservoir-lab td { padding: .25em .75em; border-bottom: 1px solid var(--line); text-align: right; }
+.reservoir-lab td { white-space: nowrap; }
+.reservoir-lab th { font-weight: 540; }
+.reservoir-lab thead th { background: var(--quiet); position: sticky; top: 0; padding-block: .65em; }
+.reservoir-lab th:first-child { text-align: left; }
+.reservoir-lab tbody button { min-width: 52px; min-height: 40px; text-align: left; text-decoration: underline; text-underline-offset: .24em; scroll-margin-top: 65px; }
+.reservoir-lab tbody button:disabled { color: inherit; text-decoration: none; }
+.reservoir-lab tbody tr:has(button:enabled) { cursor: pointer; }
+.reservoir-lab tbody tr:has(button:enabled):hover { background: var(--quiet); }
+.reservoir-lab tr:has([aria-pressed=true]) { background: var(--quiet); }
+.reservoir-lab tr:has([aria-pressed=true]) th { box-shadow: inset 3px 0 var(--copper); }
+@media (max-width: 950px) {
+  .reservoir-lab .trade-layout { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+  .reservoir-lab .trade-axes text, .reservoir-lab .trade-annotation { font-size: 17px; }
+  .reservoir-lab .trade-axes .trade-label { font-size: 19px; }
+}
+@media (max-width: 760px) {
+  .reservoir-lab .trade-layout { grid-template-columns: minmax(0, 1fr); gap: 1.15rem; }
+  .reservoir-lab #lab-chart { margin-block: 1rem; }
+  .reservoir-lab #experiment { margin-top: 1.5rem; }
+  .reservoir-lab .trade-values dl { display: grid; grid-template-columns: 1fr auto; align-items: baseline; }
+  .reservoir-lab .trade-values dt { border: 0; padding: 0; }
+  .reservoir-lab .trade-values dd { font-size: 1.35rem; text-align: right; }
+  .reservoir-lab #pareto figcaption { padding-bottom: .4rem; }
+  .reservoir-lab th, .reservoir-lab td { padding-inline: .6em; }
+}
+@media (max-width: 500px) {
+  .reservoir-lab .trade-axes text, .reservoir-lab .trade-annotation { font-size: 24px; }
+  .reservoir-lab .trade-axes .trade-label { font-size: 26px; }
+  .reservoir-lab .trade-axes .trade-minor text { display: none; }
+  .reservoir-lab .trade-values dt { font-size: .83rem; }
+  .reservoir-lab .trade-values dd { font-size: 1.22rem; }
+}
+@media print {
+  .reservoir-lab .lab-heading a, .reservoir-lab .trade-values a, .reservoir-lab #run-comparison { display: none; }
+  .reservoir-lab #pareto { break-before: page; }
+}

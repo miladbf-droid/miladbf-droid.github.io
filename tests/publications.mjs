@@ -54,6 +54,12 @@ export async function verifyPublications(page, base) {
   await copy.click();
   await copy.getByText('Copied', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), citation(paper));
+  const copyBib = record.locator('[data-copy-bibtex]');
+  await copyBib.click();
+  await copyBib.getByText('Copied', { exact: true }).waitFor();
+  // Windows clipboard converts LF to CRLF.
+  const copiedBib = await page.evaluate(() => navigator.clipboard.readText());
+  assert.equal(copiedBib.replaceAll('\r\n', '\n'), bibtex(paper));
 
   const file = page.waitForEvent('download');
   await record.locator('a[download]').click();
@@ -92,5 +98,10 @@ export async function verifyPublications(page, base) {
   await page.keyboard.press('Escape');
   assert.ok(await fallback.isHidden());
   assert.ok(await copy.evaluate(el => el === document.activeElement));
+  await copyBib.click();
+  await fallback.waitFor();
+  assert.equal(await fallback.inputValue(), bibtex(paper));
+  await record.locator('[data-close-citation]').click();
+  assert.ok(await copyBib.evaluate(el => el === document.activeElement));
   await page.reload();
 }

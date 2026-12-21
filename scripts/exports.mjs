@@ -12,17 +12,31 @@ try {
  await page.evaluate(()=>document.fonts.ready);
  await page.pdf({path:'dist/Milad-Basirifard-CV.pdf',preferCSSPageSize:true,printBackground:true,displayHeaderFooter:false,tagged:true});
  await page.emulateMedia({media:'screen'});
- await page.goto(url);
- // Recompose the home illustration at the social network preview aspect ratio.
- await page.addStyleTag({content:`
-   #masthead,.feature,.actions,.lede,#reading,.map header,.papers,#contact,.controls,.markers{display:none!important}
-   .hero{width:1080px!important;height:630px!important;padding:0!important;grid-template-columns:43fr 57fr!important}
-   .opening{height:630px}
-   #atlas{transform:scale(1.46) translateX(107px)}
-   .role{font-size:20px!important} h1{font-size:108px!important}
-   .intro{padding:0!important} .kicker{font-size:16px!important}
- `});
- await page.evaluate(()=>document.fonts.ready);
- await page.screenshot({path:'dist/social.png'});
- console.log('Generated print CV and social preview');
+ // Each composition uses the same vector artwork as its corresponding page.
+ for(const water of [false,true]){
+  await page.goto(url);
+  await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
+  await page.evaluate(isWater=>{
+   const artwork=document.querySelector(isWater?'#atlas':'.poster');
+   const sheet=document.createElement('div');
+   sheet.className='preview';
+   sheet.innerHTML='<div><p class="kicker">University of Michigan</p><h1>Milad<br>Basirifard<span>.</span></h1><p>'+(isWater?'Hydrology & machine learning':'Environment & sustainability')+'</p></div>';
+   artwork.classList.add('export-illustration');
+   sheet.append(artwork);
+   document.body.replaceChildren(sheet);
+  },water);
+  await page.addStyleTag({content:`
+    .preview{display:grid;grid-template-columns:430px 1fr;padding:0 48px;align-items:center;gap:12px;height:630px;border-bottom:9px solid var(--copper)}
+    .preview>div:first-child{position:relative;z-index:2}
+    .preview h1{font:530 96px/.96 var(--sans);letter-spacing:-.075em;margin:28px 0}
+    .preview span{color:var(--copper)}
+    .preview .kicker{font-size:16px}
+    .preview p:last-child{font-size:24px}
+    .preview img.export-illustration{position:static;width:100%;height:auto;opacity:1}
+    #reading,.map header,.controls,.markers,.compass{display:none!important}
+  `});
+  await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(im=>im.decode()))});
+  await page.screenshot({path:water?'dist/social-water.png':'dist/social.png'});
+ }
+ console.log('Generated print CV and social previews');
 } finally {await browser.close();server.close()}

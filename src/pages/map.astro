@@ -1,0 +1,80 @@
+---
+import Layout from '../components/Layout.astro';
+import { topics, works, workTypes } from '../data/works';
+import { href } from '../lib/urls';
+import '../map/map.css';
+---
+<Layout title="Research map" description="Explore connections between Milad Basirifard’s publications, methods and research topics in hydrology, machine learning and water quality.">
+  <div class="wrap network" id="research-map">
+    <header class="map-head">
+      <h1>Research map</h1>
+      <p>Choose a work, method or topic to trace its connections. Each line links a work to a method it explores or a subject it covers.</p>
+    </header>
+    <div id="interactive-map" hidden>
+      <form role="search" aria-label="Research map">
+        <label class="map-query">
+          <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="7.5"/><path d="m16 16 6 6"/></svg>
+          <input id="map-query" type="search" name="q" aria-label="Search works, authors or methods" placeholder="Find a work, author or method" autocomplete="off" />
+        </label>
+        <select id="map-topic" name="topic" aria-label="Filter by topic">
+          <option value="">All topics</option>
+          {topics.map(t => <option value={t.id}>{t.name}</option>)}
+        </select>
+        <select id="map-type" name="type" aria-label="Filter by work type">
+          <option value="">All types</option>
+          {workTypes.filter(type=>works.some(w=>w.type===type)).map(type=><option value={type}>{type}</option>)}
+        </select>
+        <button id="map-reset" type="reset">Reset</button>
+      </form>
+      <div class="network-grid">
+        <div class="map-figure">
+          <div class="map-key">
+            <span><i class="key-work"></i>Work</span>
+            <span><i class="key-topic"></i>Topic</span>
+            <span><i class="key-method"></i>Method</span>
+            <span role="status" id="map-count"></span>
+          </div>
+          <div class="map-surface">
+            <svg id="graph" role="group" aria-label="Research connections" aria-describedby="map-help">
+              <g class="map-pan"><g id="map-lines"></g><g id="map-points"></g></g>
+            </svg>
+            <div id="map-empty" hidden>
+              <h2>No matching works</h2>
+              <p>Try a shorter phrase or a different topic.</p>
+              <button type="button" id="map-clear">Clear all filters</button>
+            </div>
+          </div>
+          <div class="map-strip">
+            <div class="zoom-buttons">
+              <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+              <button type="button" id="zoom-fit" aria-label="Fit graph to view" title="Fit graph to view">100%</button>
+              <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+            </div>
+            <select id="map-picker" aria-label="Select any work, topic or method"></select>
+          </div>
+          <p id="map-help">Drag the map to pan. Use + and − to zoom, or select a name from the list.</p>
+        </div>
+        <aside aria-label="Selected research node" id="map-detail" tabindex="-1">
+          <p class="map-caption" id="map-kind"></p>
+          <h2 id="map-title" aria-live="polite"></h2>
+          <p id="map-description"></p>
+          <div id="map-actions"></div>
+          <h3 id="connections-label"></h3>
+          <div id="connections"></div>
+        </aside>
+      </div>
+    </div>
+    <details id="map-index" open>
+      <summary>Index of works and connections</summary>
+      <ol>
+        {works.map(w=><li>
+          <a href={href(`publications/#${w.id}`)}>{w.shortTitle}</a>
+          <span>{w.topics.slice(0,w.topicIds.length + w.methodIds.length).join(' · ')}</span>
+        </li>)}
+      </ol>
+    </details>
+  </div>
+</Layout>
+<script>
+  import '../map/map';
+</script>

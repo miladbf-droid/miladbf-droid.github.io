@@ -9,7 +9,7 @@ const { id, title, type, year, doi, project, open } = work;
 const external = link(work);
 const bibliographic = href(`publications/#${id}`);
 const destination = external ?? (compact ? bibliographic : undefined);
-const topic = work.topics.slice(0,2).join(' · ');
+const bib = bibtex(work);
 const heading = `work-title-${id}`;
 const authors = work.authors;
 const category = type === 'Article' ? 'Journal article' : type;
@@ -17,13 +17,13 @@ const venue = type === 'In preparation' ? '' : compact ? work.venue : publicatio
 ---
 
 <article class:list={['work', { compact }]} id={compact ? undefined : id}
-  data-work={id} data-type={type} data-year={year} data-search={compact ? undefined : work.topics.join(' ')}
+  data-work={id} data-type={type} data-year={year} data-search={compact ? undefined : [...work.topics, work.shortTitle, citation(work)].join(' ')}
   aria-labelledby={heading}>
   <div class="work-main">
     {compact ? <div class="digest">
       <p class="source"><span class="kind">{year} · {category}</span></p>
-      <h3 id={heading}><a href={destination}>{venue}{type==='Conference' && work.detail && work.venue==='AGU Annual Meeting' && ' · '+work.detail.split('. ').at(-1)}</a></h3>
-      <p class="authors">{topic}</p>
+      <h3 id={heading}><a href={destination}>{work.shortTitle}</a></h3>
+      <p class="authors">{venue}{type==='Conference' && work.detail && work.venue==='AGU Annual Meeting' && ' · '+work.detail.split('. ').at(-1)}</p>
     </div> : <>
     <p class="source">
       <span class="kind">{category}</span>
@@ -35,34 +35,38 @@ const venue = type === 'In preparation' ? '' : compact ? work.venue : publicatio
     {authors.length > 0 && <p class="authors">{authors.map((name, i) => (
       <><span>{i > 0 && i === authors.length - 1 && '& '}{name === me ? <strong>{name}</strong> : name}{i < authors.length - 1 && ','}</span>{' '}</>
     ))}</p>}
-    {(external || project || open) &&
       <div class="resources">
         {external && <a href={external} aria-label={`${doi ? 'DOI' : 'AGU session'} for ${title}`}>
           {doi ? 'DOI' : 'AGU session'} <span aria-hidden="true">↗</span>
         </a>}
         {open && <a href={open} aria-label={`Full text of ${title}`}>Full text <span aria-hidden="true">↗</span></a>}
         {project && <a href={href(projectURL(project))} aria-label={`Research area for ${title}`}>Research area <span aria-hidden="true">→</span></a>}
-      </div>}
+        <a href={href(`map/?node=${id}`)} aria-label={`Research map for ${title}`}>Research map <span aria-hidden="true">→</span></a>
+      </div>
     </>}
     </div>
     {compact ? (
-      <a class="compact-link" href={bibliographic} aria-label={`View record · ${venue}, ${year} (${id})`}>View record <span aria-hidden="true">→</span></a>
+      <a class="compact-link" href={bibliographic} aria-label={`View record for ${work.shortTitle}`}>View record <span aria-hidden="true">→</span></a>
     ) : (
       <>
       <div class="tools">
-        <button type="button" data-copy-citation aria-label={`Copy citation for ${title}`}>
+        <button type="button" data-copy-citation data-copy={citation(work)} aria-label={`Copy citation for ${title}`}>
           <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="6" width="10" height="12" rx="1"/><path d="M4 14H3V2h10v1"/></svg>
           <span>Copy citation</span>
         </button>
         <span class="sr-only" role="status" data-copy-status></span>
-        {bibtex(work) && <a href={href(`bib/${id}.bib`)} download={`${id}.bib`} aria-label={`Download BibTeX for ${title}`}>
+        {bib && <button type="button" data-copy-bibtex data-copy={bib} aria-label={`Copy BibTeX for ${title}`}>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2H6Q4 2 4 5V8Q4 10 1 10Q4 10 4 12V15Q4 18 6 18H7M13 2H14Q16 2 16 5V8Q16 10 19 10Q16 10 16 12V15Q16 18 14 18H13"/></svg>
+          <span>Copy BibTeX</span>
+        </button>}
+        {bib && <a href={href(`bib/${id}.bib`)} download={`${id}.bib`} aria-label={`Download BibTeX for ${title}`}>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>
-          BibTeX
+          Download BibTeX
         </a>}
       </div>
       <div class="manual" data-copy-fallback hidden>
-        <label>Automatic copying is unavailable. Select and copy this citation.
-          <textarea rows="5" readonly>{citation(work)}</textarea>
+        <label>Automatic copying is unavailable. Select and copy the text below.
+          <textarea rows="5" readonly></textarea>
         </label>
         <button type="button" data-close-citation>Close</button>
       </div>
@@ -98,7 +102,7 @@ const venue = type === 'In preparation' ? '' : compact ? work.venue : publicatio
   .venue { font-size: .88rem; font-weight: 500; color: var(--water); }
   .work h3 {
     margin: .6rem 0 .4rem;
-    font: 500 clamp(1.35rem, 2vw, 1.54rem)/1.18 var(--serif);
+    font: 520 clamp(1.2rem, 1.75vw, 1.46rem)/1.25 var(--sans);
     letter-spacing: -.018em;
     text-wrap: balance;
   }
@@ -109,12 +113,12 @@ const venue = type === 'In preparation' ? '' : compact ? work.venue : publicatio
     text-decoration-thickness: 1px;
     text-underline-offset: .16em;
   }
-  .authors { color: #435a60; font-size: .96rem; text-wrap: balance; }
+  .authors { color: var(--muted); font-size: .94rem; text-wrap: balance; }
   .authors span { display: inline-block; max-width: 100%; }
   .authors strong { color: var(--ink); font-weight: 650; }
   .tools, .resources { display: flex; align-items: flex-start; flex-wrap: wrap; column-gap: 1.35rem; }
   .resources { margin-top: .35rem; }
-  .tools { flex-direction: column; width: 8.2rem; margin-top: .8rem; }
+  .tools { flex-direction: column; width: 9.1rem; margin-top: .8rem; }
   .tools svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.5; }
   .tools a, .resources a, .compact-link, .work button {
     display: inline-flex;
@@ -147,7 +151,7 @@ const venue = type === 'In preparation' ? '' : compact ? work.venue : publicatio
   }
   .compact { padding: 1.7rem 0; align-items: center; }
   @media (scripting: none) {
-    .work [data-copy-citation] { display: none; }
+    .work [data-copy] { display: none; }
   }
   @media (max-width: 880px) {
     .work { grid-template-columns: minmax(0, 1fr); row-gap: 0; padding: 1.35rem 0 1rem; }
@@ -155,7 +159,7 @@ const venue = type === 'In preparation' ? '' : compact ? work.venue : publicatio
     .tools { flex-direction: row; width: auto; margin: 0; }
     .work .source { flex-direction: column; }
     .compact-link { width: max-content; max-width: 100%; }
-    .work h3 { margin: .55rem 0; font-size: 1.38rem; }
+    .work h3 { margin: .55rem 0; font-size: 1.22rem; }
   }
   @media print {
     .work { display: block; break-inside: avoid; padding: .8rem 0; }

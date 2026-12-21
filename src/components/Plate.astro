@@ -9,7 +9,8 @@ const {project:p,compact=false,lazy=false,n}=Astro.props;
  {!compact&&<figcaption><span>Fig. 0{n+2} · Conceptual illustration</span>{p.caption}</figcaption>}
 </figure>
 <style>
-img{width:100%;height:auto}
-figcaption{color:#3a565d;font-size:15px;max-width:60ch;line-height:1.45;margin-top:16px}
+img{mix-blend-mode:multiply;width:100%;height:auto}
+:global([data-theme=dark]) img{filter:invert(1) hue-rotate(159deg) saturate(.6);mix-blend-mode:screen}
+figcaption{color:var(--mute);font-size:15px;max-width:60ch;line-height:1.45;margin-top:16px}
 span{display:block;font:500 11px/1.4 var(--mono);text-transform:uppercase;color:var(--copper);letter-spacing:.07em;margin-bottom:5px}
 </style>

@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import { works, topics, methods, defaultNode } from '../src/data/works.ts';
+
+export async function verifyMap(page, url) {
+  const root = url + 'map/';
+  await page.goto(root);
+  const nodes = page.locator('#graph [data-node]');
+  const input = page.locator('#map-query');
+  const type = page.locator('#map-type');
+  const topic = page.locator('#map-topic');
+  const picker = page.locator('#map-picker');
+  const fit = page.locator('#zoom-fit');
+  const node = id => page.locator(`#graph [data-node="${id}"]`);
+  const active = async id => {
+    assert.equal(await picker.inputValue(), id);
+    assert.equal(await page.locator('#graph [aria-pressed=true]').count(), 1);
+    assert.equal(await node(id).getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#connections button').count(),await page.locator('.map-edge.connected').count());
+  };
+  await node(defaultNode).waitFor();
+  await active(defaultNode);
+  assert.equal(await nodes.count(),works.length + topics.length + methods.length);
+  assert.equal(await page.locator('#map-lines line').count(),
+    works.reduce((n,w)=>n + w.methodIds.length + w.topicIds.length,0));
+
+  const first=works.find(w=>w.id==='lstm');
+  const target=node(first.id).locator('circle').last();
+  if (await page.evaluate(()=>navigator.maxTouchPoints>0)) await target.tap();
+  else await target.click();
+  await active(first.id);
+  assert.equal(await page.locator('#map-title').textContent(),first.shortTitle);
+  assert.equal(await page.locator('#map-actions a').first().evaluate(a=>a.href),url+'publications/#lstm');
+  assert.equal(await page.locator('#map-actions a').last().getAttribute('href'),'https://doi.org/'+first.doi);
+  assert.equal(new URL(page.url()).searchParams.get('node'),first.id);
+  await page.reload();
+  await active(first.id);
+  await page.locator('[data-related="reservoirs"]').click();
+  await active('reservoirs');
+  await page.goBack();
+  await active(first.id);
+  await page.goForward();
+  await active('reservoirs');
+  await node('features').press('Enter');
+  await active('features');
+  await node('features').press('ArrowDown');
+  assert.ok(await page.locator('#graph [data-node]:focus').count());
+  await node('quality').press('Space');
+  await active('quality');
+  await picker.selectOption('mamba');
+  await active('mamba');
+
+  await page.locator('#zoom-in').click();
+  assert.equal(await fit.textContent(),'140%');
+  await page.locator('#zoom-out').click();
+  assert.equal(await fit.textContent(),'100%');
+  await page.locator('#zoom-in').click();
+  await fit.click();
+  assert.equal(await fit.textContent(),'100%');
+  await input.fill('Álvarez');
+  await type.selectOption('Article');
+  await topic.selectOption('demand');
+  assert.equal(await page.locator('#graph .round').count(),2);
+  await page.reload();
+  assert.equal(await type.inputValue(),'Article');
+  assert.equal(await topic.inputValue(),'demand');
+  assert.equal(await input.inputValue(),'Álvarez');
+  await input.fill('no matching works here');
+  assert.ok(await page.locator('#map-empty').isVisible());
+  assert.equal(await nodes.count(),0);
+  await page.locator('#map-clear').click();
+  assert.equal(page.url(),root);
+  await active(defaultNode);
+  await topic.selectOption('quality');
+  await active('quality');
+  await page.locator('#map-reset').click();
+  await active(defaultNode);
+  await page.locator('#map-index summary').click();
+  assert.equal(await page.locator('#map-index li:visible').count(),works.length);
+  await page.locator('#map-index summary').click();
+}

@@ -2,7 +2,7 @@ name: Validate and deploy portfolio
 on:
   pull_request:
   push:
-    branches: [main, 'review/**']
+    branches: [main, redesign, 'review/**']
   workflow_dispatch:
 
 permissions: {}

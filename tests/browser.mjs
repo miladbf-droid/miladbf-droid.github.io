@@ -4,6 +4,8 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { launch,serve } from '../scripts/preview.mjs';
 import { site,base } from '../destination.mjs';
 import { verifyPublications } from './publications.mjs';
+import { verifyMap } from './map.mjs';
+import { verifyLab } from './lab.mjs';
 import { verifyExperiment } from './experiment.mjs';
 
 const browser=await launch();
@@ -30,6 +32,7 @@ async function crawl(){
  const p=await open();
  const targets=new Set(),ids=new Set();
  for (const u of [...pageURLs,url+'404.html']) {
+   await p.setViewportSize({width:1440,height:900});
    await p.goto(u);
    const data=await p.evaluate(async()=>{
      for(const im of document.images){im.loading='eager';await im.decode()}
@@ -42,12 +45,12 @@ async function crawl(){
      };
    });
    assert.equal(data.ids.length,new Set(data.ids).size,u+' duplicate id');
-   assert.equal(data.social,site+base+'social.png');
+   assert.equal(data.social,site+base+(u.startsWith(url+'research/')?'social-water.png':'social.png'));
    if(u!==url+'404.html')assert.equal(data.canonical,u.replace(url,site+base));
    data.ids.forEach(id=>ids.add(u+'#'+id));
    data.targets.filter(h=>h.startsWith('http://127.0.0.1')).forEach(h=>targets.add(h));
    await audit(p);
-   for(const width of [320,390,640,768,926,1024,1440]){
+   for(const width of [320,375,390,640,768,926,1024,1440,1920]){
      await p.setViewportSize({width,height:900});
      const extra=await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
      assert.ok(extra<=1,u+' overflows by '+extra+'px at '+width);
@@ -57,11 +60,18 @@ async function crawl(){
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await p.setViewportSize({width:390,height:844});
    await audit(p);
+   await p.locator('#theme').click();
+   await audit(p);
+   await p.locator('#theme').click();
    console.log(data.title);
  }
- for(const href of [...targets,url+'social.png',url+'robots.txt',url+'sitemap.xml']){
+ for(const href of [...targets,url+'social.png',url+'social-water.png',url+'robots.txt',url+'sitemap.xml']){
     assert.ok(href.startsWith(url),'outside base '+href);
-    if(href.includes('#'))assert.ok(ids.has(href),href+' missing fragment');
+    if(href.includes('#')){
+     const target=new URL(href);
+     target.search='';
+     assert.ok(ids.has(target.href),href+' missing fragment');
+   }
     const r=await p.request.get(href); assert.equal(r.status(),200,href);
     assert.ok((await r.body()).length>0);
  }
@@ -89,6 +99,11 @@ async function atlasAndNavigation(p,narrow){
    assert.equal(p.url(),url+'research/');
    await p.goBack();
  }
+ await p.keyboard.press('Control+k');
+ await p.fill('#find input','water lab');
+ await p.locator('#find input').press('ArrowDown');
+ assert.equal(await p.locator('.results a:focus').getAttribute('href'),base+'lab/');
+ await p.keyboard.press('Escape');
  await p.locator('#open-search').click();
  await audit(p);
  await p.locator('dialog[open] input').waitFor();
@@ -126,9 +141,9 @@ async function atlasAndNavigation(p,narrow){
  assert.equal(p.url(),url+'research/water-quality/');
  await p.goBack(); await pick(2);
  for(const i of [3,1,2,0]){
-   const {x,y,width,height}=await p.locator('[data-pin="'+i+'"] circle').last().boundingBox();
-   if(narrow) await p.touchscreen.tap(x+width/2,y+height/2);
-   else await p.mouse.click(x+width/2,y+height/2);
+   const marker=p.locator('[data-pin="'+i+'"] circle').last();
+   if(narrow) await marker.tap();
+   else await marker.click();
    await pick(i);
    await label.nth(i).click(); await pick(i);
  }
@@ -146,6 +161,29 @@ async function atlasAndNavigation(p,narrow){
  await p.locator('a[download]').click();
  assert.equal((await download).suggestedFilename(),'Milad-Basirifard-CV.pdf');
 }
+async function verifyStory(p,reduced){
+ await p.goto(url);
+ await p.locator('a[href="#watershed"]').click();
+ if(!reduced && await p.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'))){
+   await p.locator('#watershed.ready canvas').waitFor({timeout:15000});
+   await p.locator('#pause-flow').click();
+   assert.equal(await p.locator('#pause-flow').getAttribute('aria-label'),'Resume water animation');
+   await p.locator('#pause-flow').click();
+ }
+ for(let n of [1,2,3,4,0]){
+  const b=p.locator('#steps button').nth(n);
+  await b.click();
+  await p.waitForFunction(i=>document.querySelectorAll('#steps button')[i].getAttribute('aria-pressed')==='true',n);
+  assert.equal(await p.locator('.chapter:visible').count(),1);
+ }
+ if(reduced)assert.equal(await p.locator('#basin-view canvas').count(),0);
+ await p.locator('[data-part=dam]').press('Enter');
+ await p.waitForURL('**/research/reservoir-releases/');
+ await p.locator('#theme').click();
+ await p.reload();
+ assert.equal(await p.locator('html').getAttribute('data-theme'),'dark');
+ await p.locator('#theme').click();
+}
 try{
  await crawl();
  console.log('Accessibility findings',JSON.stringify(errors));
@@ -153,6 +191,13 @@ try{
   const p=await open({viewport:{width,height:900},reducedMotion:width===390?'reduce':'no-preference',hasTouch:width===390});
   await atlasAndNavigation(p,width===390);
   await verifyExperiment(p,url);
+  await verifyLab(p,url);
+  await p.locator('#view-pulse').click();
+  await p.waitForURL('**/?storage=6#watershed');
+  await p.locator('#routing-value').waitFor({state:'visible'});
+  assert.match(await p.locator('#routing-value').textContent(),/6 h time constant/);
+  await verifyMap(p,url);
+  await verifyStory(p,width===390);
   await verifyPublications(p,url);
   console.log(width+'px interactions passed');
   await p.context().close();

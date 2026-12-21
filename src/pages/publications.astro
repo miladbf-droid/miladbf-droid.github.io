@@ -66,7 +66,7 @@ const labels = {
     .replace(/\p{M}/gu, '').replaceAll('ı', 'i').replace(/[’']/g, '')
     .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const index = Array.from(document.querySelectorAll<HTMLElement>('.bibliography [data-work]'), entry => ({
-    entry, text: normalize(entry.dataset.search + ' ' + entry.querySelector('textarea')!.value),
+    entry, text: normalize(entry.dataset.search!),
   }));
   let typing = false;
 
@@ -129,37 +129,42 @@ const labels = {
   restore();
 
   for (const { entry } of index) {
-    const button = entry.querySelector<HTMLButtonElement>('[data-copy-citation]')!;
-    const label = button.querySelector('span')!;
     const status = entry.querySelector<HTMLElement>('[data-copy-status]')!;
-    const name = button.getAttribute('aria-label')!;
     const manual = entry.querySelector<HTMLElement>('[data-copy-fallback]')!;
     const field = manual.querySelector('textarea')!;
-    let timer: number | undefined;
-    function resetButton() {
-      button.setAttribute('aria-label', name);
-      label.textContent = 'Copy citation';
-      status.textContent = '';
-    }
-    button.addEventListener('click', async () => {
-      window.clearTimeout(timer);
-      try {
-        await navigator.clipboard.writeText(field.value);
-        manual.hidden = true;
-        label.textContent = 'Copied';
-        button.setAttribute('aria-label', 'Copied');
-        status.textContent = 'Citation copied';
-        timer = window.setTimeout(resetButton, 2200);
-      } catch {
-        manual.hidden = false;
-        resetButton();
-        field.focus();
-        field.select();
+    let trigger: HTMLButtonElement;
+    for (const button of entry.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
+      const label = button.querySelector('span')!;
+      const name = button.getAttribute('aria-label')!;
+      const initial = label.textContent!;
+      let timer: number | undefined;
+      function resetButton() {
+        button.setAttribute('aria-label', name);
+        label.textContent = initial;
+        status.textContent = '';
       }
-    });
+      button.addEventListener('click', async () => {
+        trigger = button;
+        window.clearTimeout(timer);
+        try {
+          await navigator.clipboard.writeText(button.dataset.copy!);
+          manual.hidden = true;
+          label.textContent = 'Copied';
+          button.setAttribute('aria-label', 'Copied');
+          status.textContent = initial === 'Copy BibTeX' ? 'BibTeX copied' : 'Citation copied';
+          timer = window.setTimeout(resetButton, 2200);
+        } catch {
+          manual.hidden = false;
+          resetButton();
+          field.value = button.dataset.copy!;
+          field.focus();
+          field.select();
+        }
+      });
+    }
     function close() {
       manual.hidden = true;
-      button.focus();
+      trigger.focus();
     }
     manual.querySelector('button')!.addEventListener('click', close);
     manual.addEventListener('keydown', event => {
@@ -196,17 +201,17 @@ const labels = {
   .bibliography input, .bibliography select {
     appearance: auto;
     box-sizing: border-box;
-    border-radius: .16rem;
-    background-color: transparent;
+    border-radius: 0;
+    background-color: var(--paper);
     color: var(--ink);
     font: 1rem/1.45 var(--sans);
-    border: 1px solid #758c8c;
+    border: 1px solid var(--muted);
     min-width: 0;
     width: 100%;
     min-height: 3.25rem;
     padding: .65rem .85rem;
   }
-  .bibliography input::placeholder { color: #4d686d; opacity: 1; }
+  .bibliography input::placeholder { color: var(--muted); opacity: 1; }
   .bibliography input { padding-left: 3rem; }
   .bibliography input:hover, .bibliography select:hover { border-color: var(--water); }
   .bibliography button {
@@ -236,7 +241,7 @@ const labels = {
   }
   .year-group h2 {
     letter-spacing: -.03em;
-    font: 450 clamp(1.9rem, 3.2vw, 2.7rem)/1.18 var(--serif);
+    font: 500 clamp(1.7rem, 2.8vw, 2.5rem)/1.18 var(--sans);
     margin: 1.75rem 0;
     position: sticky;
     top: 6rem;
