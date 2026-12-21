@@ -126,5 +126,6 @@ const disclaimer = 'Illustrative, not research findings'
 </Layout>
 <script>
   import { connectComparison } from '../lab/control'
-  connectComparison()
+  import { onPage } from '../lib/navigation'
+  onPage('.reservoir-lab', (_, signal) => connectComparison(signal))
 </script>

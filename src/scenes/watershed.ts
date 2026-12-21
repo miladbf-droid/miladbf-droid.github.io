@@ -1,283 +1,176 @@
 import {
-  BoxGeometry, BufferGeometry, Color, ConeGeometry, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight,
-  LineDashedMaterial, LineSegments,
-  InstancedMesh, Mesh, MeshLambertMaterial, Object3D, OrthographicCamera,
-  PlaneGeometry, Raycaster, Scene, ShaderMaterial, Vector2, Vector3, WebGLRenderer,
+ CatmullRomCurve3, DirectionalLight, Fog, HemisphereLight, InstancedMesh, Matrix4, Mesh,
+ PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three';
-import { base, basin, channel, crest, D, elevation, foot, pool, smooth, W } from './catchment';
-import { land, parameters, water } from './surfaces';
-import { simulate } from '../lib/reservoir';
+import {basin,channel,elevation,generator,mix,smooth} from './catchment';
+import {land,needles,parameters,sky,water} from './surfaces';
+import {simulate} from '../lib/reservoir';
+import {createSpillway} from './spillway';
 
-function pineForest(mobile:boolean) {
-  let seed=2705;
-  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-  const count=mobile?104:268;
-  const tree=new InstancedMesh(new ConeGeometry(.5,1,mobile?5:7),new MeshLambertMaterial(),count*3);
-  const pose=new Object3D(), tint=new Color();
-  let i=0;
-  for (let n=0;n<count*16&&i<count;n++) {
-    const x=(random()-.5)*(2*W-.46),z=(random()-.5)*(2*D-.46);
-    const c=channel(z),h=elevation(x,z,c);
-    if (h>2.67 || h<c.y+.107 || (z>1.03&&z<2.34&&Math.abs(x-.31)<1.92)) continue;
-    if (Math.sin(x*2-z*.83)+Math.cos(z*2.2)+Math.sin(x*.98+z*1.76)<-.35) continue;
-    const size=.19+random()*.42, tone=.73+random()*.46;
-    for(let j=0;j<3;j++) {
-      const r=size*(.51-.102*j);
-      pose.position.set(x,h+size*(.18+j*.232)-.02,z);
-      pose.scale.set(r,size*.64,r);
-      pose.rotation.y = i*.36;
-      pose.updateMatrix();
-      tree.setMatrixAt(i*3+j,pose.matrix);
-      tree.setColorAt(i*3+j,tint.setHex([0x233e34,0x32543f,0x41664b][j]).multiplyScalar(tone));
-    }
-    i++;
-  }
-  tree.count=i*3;
-  tree.name='terrain';
-  return tree;
+function forest(mobile:boolean,state:ReturnType<typeof parameters>){
+ const random=generator(789);
+ const count=mobile?4200:10800;
+ const trees=new InstancedMesh(new PlaneGeometry(1,1).translate(0,.5,0),needles(state),count);
+ const mat=new Matrix4();
+ let i=0;
+ for(let trial=0;trial<count*4 && i<count;trial++){
+   const z=random()*29-17.8,c=channel(z),side=random()<.5?-1:1;
+   const gap=.06+random()**1.63*4.6,x=side<0?c.left-gap:c.right+gap;
+   if(Math.sin(z*3+x)+Math.cos(4*x-z)+Math.sin(x*7+z*5)<-.7||Math.abs(z-1.54)<.93)continue;
+   const y=elevation(x,z,c);
+   if(y>2.9||y<c.y+.048)continue;
+   const h=(.07+random()**2*.205)*Math.min(1,.64+gap*.78);
+   mat.makeScale(h*(.28+random()*.24),h,1);
+   mat.setPosition(x,y-.044,z);
+   trees.setMatrixAt(i++,mat);
+ }
+ trees.count=i;
+ return trees;
 }
 
-function concreteDam() {
-  const pose=new Object3D(), color=new Color();
-  const dam=new InstancedMesh(new BoxGeometry(),new MeshLambertMaterial(),120);
-  const ink=0x263b3c,stone=0xddd8cc,copper=0xb64d27;
-  let count=0;
-  function piece(x:number,y:number,z:number,w:number,h:number,d:number,tint:number,r=0) {
-    pose.position.set(x+.31,y,crest+z);
-    pose.scale.set(w,h,d);
-    pose.rotation.x=r;
-    pose.updateMatrix();
-    dam.setMatrixAt(count,pose.matrix);
-    dam.setColorAt(count++,color.setHex(tint));
-  }
-  piece(0,.741,.233,3.86,1.45,.47,stone);
-  piece(0,.762,.425,3.72,1.46,.24,0xc1bab0,-.158);
-  for(const sign of [-1,1]) {
-    piece(sign*1.23,.741,.535,1.2,1.46,.152,stone,-.211);
-    for(let j=0;j<5;j++) piece(sign*(.68+j*.276),.734,.571,.062,1.48,.25,0xa09d93,-.211);
-    piece(sign*.613,.799,.664,.118,1.87,.27,stone,-.521);
-    piece(sign*1.58,1.71,.22,.418,.424,.41,0xd2cdc3);
-    piece(sign*1.58,1.77,.438,.329,.11,.024,ink);
-    piece(sign*1.58,1.935,.216,.47,.067,.47,copper);
-  }
-  piece(0,1.514,.19,4.07,.137,.598,stone);
-  piece(0,1.584,.197,4.06,.022,.473,ink);
-  for (const z of [-.026,.446]) {
-    for (let i=0;i<17;i++) piece(-1.99+i*.249,1.67,z,.019,.17,.019,ink);
-    piece(0,1.76,z,4.043,.031,.031,copper);
-  }
-  for(let i=-1;i<=1;i++) {
-    piece(i*.366,1.272,.483,.312,.39,.086,ink);
-    piece(i*.366,.68,.846,.295,1.484,.139,0x67bcc2,-.474);
-    piece(i*.366,.689,.915,.142,1.456,.027,0xddf8ef,-.474);
-    piece(i*.366,.148,1.151,.321,.11,.282,0xc5efed);
-  }
-  dam.count=count;
-  dam.name='dam';
-  return dam;
+// Intermediate control points keep the lens clear of mountains even on fast reversals.
+function path(values:number[][]){
+ return new CatmullRomCurve3(values.map(v=>new Vector3(...v)),false,'catmullrom',.36);
 }
-
-export function createWatershed(host:HTMLElement,onPick:(part:string)=>void) {
-  const mobile=matchMedia('(max-width:720px), (pointer:coarse)').matches;
-  const canvas=document.createElement('canvas');
-  canvas.setAttribute('aria-hidden','true');
-  canvas.style.cssText='display:block;width:100%;height:100%;touch-action:pan-y pinch-zoom';
-  const context=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:mobile?'low-power':'default'});
-  if (!context) throw new Error('WebGL 2 unavailable');
-  const renderer=new WebGLRenderer({canvas,context,alpha:true,antialias:true});
-  renderer.setClearColor(0,0);
-  const camera=new OrthographicCamera(-9,9,6,-6,.1,91);
-  const scene=new Scene();
-  const state=parameters(), geometry=basin(mobile);
-  const mountain=new Mesh(geometry.terrain,land(state)), edges=new Mesh(geometry.sides,land(state,true));
-  const reservoir=new Mesh(geometry.lake,water(state,true));
-  const upper=new Mesh(geometry.upper,water(state)),lower=new Mesh(geometry.lower,upper.material);
-  mountain.name=edges.name='terrain';
-  upper.name=lower.name='river';
-  reservoir.name='lake';
-  const trees=pineForest(mobile),dam=concreteDam();
-  const terrain=new Group(),surface=new Group();
-  terrain.add(mountain,edges,trees);
-  surface.add(upper,lower,reservoir);
-  const key=new DirectionalLight(0xfff1d7,2.13);
-  key.position.set(-5,9,3);
-  scene.add(terrain,surface,dam,key,new HemisphereLight(0xffffff,0xa3b7b8,1.68));
-  const rods:number[]=[];
-  for(const x of [-1.6,2.22]) {
-    const z=crest+.51;
-    rods.push(x,elevation(x,z),z,x,2.57,z);
+const eye=path([
+ [0,2.83,-6.18], [1.4,4.2,-6.85], [3.05,7.9,-4.75],
+ [4.55,4.48,2.62], [2.1,3.42,5.89], [-2.37,6.58,5.03],
+ [-.38,12.45,.9], [2.16,7.6,3.55], [1.28,2.04,7.42],
+ [-.11,1.82,10.45], [1.28,1.04,14.25]
+]);
+const aim=path([
+ [.03,2.13,-14], [-.57,1.6,-10.37], [-.11,1.11,-1.49],
+ [.4,1.38,1.15], [-.9,1.1,1.77], [.08,.87,1.03],
+ [1.69,1.1,-1.14], [1.44,.45,1.12], [-.24,1.44,3.42],
+ [1.55,1.46,5.1],[1.59,1.12,7.52]
+]);
+const features=[new Vector3(.31,1.54,1.53),new Vector3(-.44,1.32,-4.2),new Vector3(.27,1.33,-.51),new Vector3(-1.84,1.52,-1.97)];
+// Let the first HTML paint and input events run between CPU-intensive setup steps.
+const yieldFrame=()=>new Promise<void>(resolve=>setTimeout(resolve,0));
+export async function createWatershed(host:HTMLElement){
+ const mobile=matchMedia('(max-width:720px), (pointer:coarse)').matches;
+ const canvas=document.createElement('canvas');
+ const context=canvas.getContext('webgl2',{antialias:!mobile,alpha:false,powerPreference:mobile?'low-power':'default'});
+ if(!context)throw Error('No WebGL 2');
+ const renderer=new WebGLRenderer({canvas,context});
+ const scene=new Scene(),camera=new PerspectiveCamera(52,1,.035,130);
+ await yieldFrame();
+ const state=parameters(),mesh=basin(mobile);
+ await yieldFrame();
+ const terrain=new Mesh(mesh.land,land(state)),surface=new Mesh(mesh.river,water(state));
+ const dome=new Mesh(new SphereGeometry(85,32,24),sky(state));
+ dome.frustumCulled=false;dome.renderOrder=4;
+ const pines=forest(mobile,state),dam=createSpillway(mobile);
+ await yieldFrame();
+ const key=new DirectionalLight(0xd8fbff,2);
+ key.position.set(-5,9,3);
+ scene.fog=new Fog(0x528897,3,23);
+ scene.add(dome,terrain,surface,pines,dam.group,key,new HemisphereLight(0xd4eeff,0x62829a,1.4));
+ const pointer=new Vector2(),tilt=new Vector2(),look=new Vector3(),point=new Vector3();
+ let frame=0,prev=0,progress=0,paused=false,dirty=true,destroyed=false,unusable=false;
+ let focus=-1,target=-1,width=1,height=1;
+ let focusAmount=0,markers:HTMLElement[]=[];
+ function queue(){
+  if(!destroyed&&!frame&&!document.hidden)frame=requestAnimationFrame(render);
+ }
+ function invalidate(){dirty=true;queue()}
+ function resize(){
+   width=Math.max(1,host.clientWidth);height=Math.max(1,host.clientHeight);
+   renderer.setPixelRatio(Math.min(devicePixelRatio||1,mobile?1.4:1.5,Math.sqrt((mobile?725000:1660000)/(width*height))));
+   renderer.setSize(width,height,false);
+   camera.aspect=width/height;invalidate();
+ }
+ function render(time:number){
+  frame=0;
+  if(destroyed||document.hidden)return;
+  const moving=tilt.distanceToSquared(pointer)>.00005||(target<0?focusAmount>.01:target!==focus||focusAmount<.99);
+  if(!dirty&&!moving&&time-prev<(mobile?49:32)){if(!paused)queue();return}
+  dirty=false;
+  const delta=Math.max(0,Math.min(65,time-prev));prev=time;
+  const p=progress;
+  const u=state.phase.value;
+  u.y=p;
+  if(!paused)u.x+=delta*.001;
+  const tall=1-smooth(camera.aspect,.67,1.41);
+  eye.getPoint(p*.2,camera.position);aim.getPoint(p*.2,look);
+  const research=smooth(p,.58,.95)*(1-smooth(p,1.1,1.4));
+  const lab=smooth(p,1.6,1.92)*(1-smooth(p,2.16,2.48));
+  camera.fov=51+9*tall+7*lab*tall+(13+16*tall)*research;
+  const full=smooth(width,790,927);
+  // Clear the two-column topic list when it widens at compact desktop widths.
+  const horizontal=.219+.028*(1-smooth(width,1100,1170));
+  camera.setViewOffset(width,height,width*horizontal*research*full,height*.183*research*(1-full),width,height);
+  camera.position.y+=tall*(lab*.54+research*.44);
+  look.x+=tall*(.86*lab+.94*research);
+  look.y-=tall*(1.31*lab+.75*research+.51*smooth(p,3.72,4)*(1-smooth(p,4,4.75)));
+  if(focus!==target&&focusAmount<.02)focus=target;
+  focusAmount=mix(focusAmount,target===focus&&focus>=0?1:0,.19);
+  if(focus>=0){
+   point.copy(features[focus]);
+   look.lerp(point,focusAmount*research*.16);
+   camera.position.lerp(point,focusAmount*research*.074);
   }
-  for(const z of [-3.24,-1.86,-.35,2.81,4.18]) {
-    const {left,right,y}=channel(z);
-    for(const x of [left,right]) rods.push(x,y,z,x,y+1.43,z);
-  }
-  const guides=new LineSegments(
-    new BufferGeometry().setAttribute('position',new Float32BufferAttribute(rods,3)),
-    new LineDashedMaterial({color:0xa44525,transparent:true,dashSize:.074,gapSize:.056,depthWrite:false})
-  );
-  guides.computeLineDistances();
-  scene.add(guides);
-  const shadow=new Mesh(new PlaneGeometry(W*2+3,D*2+3), new ShaderMaterial({
-    transparent:true,depthWrite:false,
-    vertexShader:`varying vec2 xy; void main(){xy=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 xy;void main(){vec2 f=abs(xy-.5);float a=(1.-smoothstep(.33,.5,f.x))*(1.-smoothstep(.32,.5,f.y));gl_FragColor=vec4(.044,.081,.068,a*.27);}`,
-  }));
-  shadow.rotation.x=-Math.PI/2;
-  shadow.position.set(.183,base-.053,.1);
-  scene.add(shadow);
-  const clock=state.phase.value;
-  const route=state.routing.value;
-  function design({storage}:{storage:number}) {
-    // Encode the teaching model's peak reduction and lag into the pulse.
-    // The landscape itself is schematic and has no elevation–volume curve.
-    const result=simulate(Math.max(1,Math.min(24,storage)));
-    route.x=result.reduction/100;
-    route.y=result.lagMinutes/480;
-  }
-  design({storage:6});
-  const ray=new Raycaster();
-  const pointer=new Vector2(),tilt=new Vector2();
-  let width=1,height=1,p=0,active='',hover='',frame=0,last=0;
-  let pendingPick=false,disposed=false,visible=true,usable=true,paused=false;
-  let previousTime=0;
-  let px=0,py=0;
-  const targets=[dam,reservoir,upper,lower,mountain,edges];
-  // Broaden narrow stream targets in screen space on touch displays, while
-  // keeping direct hits on the spillway or the reservoir unambiguous.
-  const reaches = [[-D,-3.45],[foot,D]].flatMap(([start,end])=>
-    Array.from({length:65},(_,i)=>{
-      const z=start+(end-start)*i/64;
-      const {left,right,y}=channel(z);
-      return new Vector3((left+right)/2,y,z);
-    }));
-  const screen = new Vector3();
-  function queue() {
-    if (!disposed&&!frame&&visible&&!document.hidden) frame=requestAnimationFrame(draw);
-  }
-  function pick() {
-    ray.setFromCamera(pointer,camera);
-    const point=ray.intersectObjects(targets,false)[0];
-    if(mobile&&(!point||point.object.name==='terrain')){
-      for (const reach of reaches) {
-        screen.copy(reach).applyMatrix4(surface.matrixWorld).project(camera);
-        if (Math.hypot((screen.x-pointer.x)*width/2,(screen.y-pointer.y)*height/2)<10) return 'river';
-      }
-    }
-    if (point?.object===mountain && point.face) {
-      const {a,b,c}=point.face;
-      const field=mountain.geometry.getAttribute('creek');
-      if (Math.abs((field.getX(a)+field.getX(b)+field.getX(c))/3)<.07 && point.point.x>-4.42 && point.point.x<1.25) return 'river';
-    }
-    return point?.object.name || '';
-  }
-  function draw(time:number) {
-    frame=0;
-    if (disposed||document.hidden||!visible) return;
-    const rate=mobile?1000/20:1000/30;
-    if (!paused&&!pendingPick&&time-last<rate-1&&tilt.distanceToSquared(pointer)<.0001) {queue();return;}
-    last=time;
-    const shade=smooth(p,0,.5),lift=smooth(p,.51,.75)*(1-smooth(p,.75,.99));
-    const relief=.713+.287*smooth(p,0,.29);
-    terrain.scale.y=surface.scale.y=relief;
-    surface.position.y=lift*1.425;
-    guides.visible=lift>.31;
-    guides.material.opacity=.81*smooth(lift,.31,.92);
-    guides.scale.y=lift;
-    guides.material.color.setHex(clock.y?0xe8946e:0xa44525);
-    const emerge=.64+.36*smooth(p,0,.235);
-    dam.scale.y=emerge*relief;
-    dam.position.y=pool*(1-emerge)*relief+lift*2.47;
-    trees.material.color.setScalar(1);
-    trees.material.emissive.setScalar((1-shade)*(.118-.084*clock.y));
-    clock.x=shade;
-    // Integrate only visible playback time. Pausing preserves the current pulse
-    // and viewpoint even when the user moves over the illustration.
-    if (!paused && previousTime) clock.z+=Math.max(0,Math.min(.1,(time-previousTime)*.001));
-    previousTime=paused?0:time;
-    clock.w=smooth(p,.82,.986);
-    if (!mobile&&!paused) tilt.lerp(pointer,.14);
-    const a=-.513+.136*Math.sin(2*Math.PI*p)+tilt.x*.065;
-    const b=.57-.091*Math.sin(1.5*Math.PI*p)-.142*lift+tilt.y*.036;
-    const sy=.95+relief*.1+smooth(p,0,.25)*.41+lift*.18;
-    const h=Math.max(5.72+lift*.1+1.97*(b-.57)+smooth(p,0,.25)*.68,8.78*height/width);
-    camera.right=h*width/height;camera.left=-camera.right;camera.top=h;camera.bottom=-h;
-    camera.position.set(39*Math.sin(a)*Math.cos(b),sy+39*Math.sin(b),39*Math.cos(a)*Math.cos(b));
-    camera.lookAt(0,sy,0);
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
-    if (pendingPick) {
-      scene.updateMatrixWorld();
-      hover=pick();
-      canvas.style.cursor=hover?'pointer':'';
-      pendingPick=false;
-    }
-    const target=hover||active;
-    route.z=['','terrain','lake','river','dam'].indexOf(target);
-    dam.material.color.setHex(target==='dam'?0xff7b46:0xffffff);
-    renderer.render(scene,camera);
-    if(!paused)queue();
-  }
-  function resize() {
-    width=Math.max(1,host.clientWidth);height=Math.max(1,host.clientHeight);
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,mobile?1.5:2,2048/Math.max(width,height)));
-    renderer.setSize(width,height,false);
-    last=0;queue();
-  }
-  function theme(){clock.y=Number(document.documentElement.dataset.theme==='dark');queue();}
-  function moveTo(e:MouseEvent) {
-    const bounds=canvas.getBoundingClientRect();
-    pointer.set((e.clientX-bounds.left)/bounds.width*2-1,1-(e.clientY-bounds.top)/bounds.height*2);
-  }
-  function move(e:PointerEvent){if(e.pointerType==='mouse'){moveTo(e);pendingPick=true;queue();}}
-  function leave(){pointer.set(0,0);pendingPick=false;hover='';canvas.style.cursor='';queue();}
-  function down(e:PointerEvent){px=e.clientX;py=e.clientY;}
-  function click(e:MouseEvent) {
-    if (Math.hypot(e.clientX-px,e.clientY-py)>8) return;
-    moveTo(e);
-    const part=pick();
-    if(part)onPick(part);
-    if (mobile) pointer.set(0,0);
-  }
-  function lost(e:Event){e.preventDefault();usable=false;dispose();host.dispatchEvent(new Event('watershed-unavailable'));}
-  const observer=new ResizeObserver(resize);
-  const intersection=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;queue();});
-  const colors=new MutationObserver(theme);
-  function dispose() {
-    if (disposed) return;
-    disposed=true;
-    cancelAnimationFrame(frame);
-    observer.disconnect();intersection.disconnect();colors.disconnect();
-    document.removeEventListener('visibilitychange',queue);
-    canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerleave',leave);
-    canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('click',click);
-    canvas.removeEventListener('webglcontextlost',lost);
-    for(const object of [...targets,trees,shadow,guides]){object.geometry.dispose();object.material.dispose();}
-    dam.dispose();trees.dispose();renderer.dispose();
-    if(usable)renderer.forceContextLoss();
-    canvas.remove();
-  }
-  renderer.debug.onShaderError=()=>{usable=false;};
-  resize();theme();
-  cancelAnimationFrame(frame);draw(performance.now()+60);
-  if(!usable||context.isContextLost()){dispose();throw new Error('Watershed rendering unavailable');}
-  host.appendChild(canvas);
-  observer.observe(host);intersection.observe(host);
-  colors.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-  document.addEventListener('visibilitychange',queue);
-  canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerleave',leave);
-  canvas.addEventListener('pointerdown',down);canvas.addEventListener('click',click);
-  canvas.addEventListener('webglcontextlost',lost);
-  return {
-    progress(value:number){p=Math.max(0,Math.min(1,value));last=0;queue();},
-    highlight(part:string){active=part;last=0;queue();},
-    design(d:{storage:number}){design(d);last=0;queue();},
-    pause(value:boolean){
-      if (paused===value) return;
-      paused=value;
-      previousTime=0;
-      last=0;
-      queue();
-    },
-    dispose,
-  };
+  tilt.lerp(pointer,.1);
+  camera.position.x+=tilt.x*.054;
+  camera.position.y+=tilt.y*.035;
+  camera.lookAt(look);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  dome.position.copy(camera.position);
+  pines.visible=p<2.75||p>3.26;
+  dam.update(p,u.x);
+  if(research>0)markers.forEach((el,i)=>{
+    point.copy(features[i]).project(camera);
+    el.style.left=((point.x+1)*50).toFixed(2)+'%';
+    el.style.top=((1-point.y)*50).toFixed(2)+'%';
+  });
+  renderer.render(scene,camera);
+  if(!paused||moving)queue();
+ }
+ function move(e:PointerEvent){
+  if(paused||mobile||e.pointerType!=='mouse')return;
+  pointer.set(2*e.clientX/width-1,1-2*e.clientY/height);queue();
+ }
+ function leave(){pointer.set(0,0);queue()}
+ function theme(){state.day.value=Number(document.documentElement.dataset.theme==='light');invalidate()}
+ function design(hours:number){
+  const result=simulate(hours),u=state.phase.value;
+  u.z=result.reduction/100;u.w=result.lagMinutes/480;invalidate();
+ }
+ const observer=new ResizeObserver(resize),palette=new MutationObserver(theme);
+ function dispose(){
+   if(destroyed)return;
+   destroyed=true;
+   cancelAnimationFrame(frame);
+   observer.disconnect();palette.disconnect();
+   document.removeEventListener('pointermove',move);document.removeEventListener('pointerleave',leave);
+   document.removeEventListener('visibilitychange',invalidate);
+   canvas.removeEventListener('webglcontextlost',lost);
+   for(const o of [terrain,surface,dome,pines]){o.geometry.dispose();o.material.dispose()}
+   dam.dispose();pines.dispose();state.grain.value.dispose();
+   renderer.dispose();canvas.remove();
+   if(!context?.isContextLost())renderer.forceContextLoss();
+ }
+ function lost(event:Event){
+  event.preventDefault();dispose();
+  host.dispatchEvent(new Event('watershed-unavailable'));
+ }
+ renderer.debug.onShaderError=(gl,program,vs,fs)=>{
+   unusable=true;
+   console.warn(gl.getProgramInfoLog(program),gl.getShaderInfoLog(vs),gl.getShaderInfoLog(fs));
+ };
+ await renderer.compileAsync(scene,camera);
+ resize();theme();design(6);
+ cancelAnimationFrame(frame);render(performance.now());
+ if(unusable||context.isContextLost()){dispose();throw Error('Unable to draw watershed')}
+ host.appendChild(canvas);
+ canvas.addEventListener('webglcontextlost',lost);
+ observer.observe(host);palette.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+ document.addEventListener('pointermove',move);document.addEventListener('pointerleave',leave);
+ document.addEventListener('visibilitychange',invalidate);
+ return {
+  progress(p:number){progress=Math.max(0,Math.min(5,p));invalidate()},
+  highlight(i:number){target=i;invalidate()},
+  anchors(list:HTMLElement[]){markers=list;invalidate()},
+  pause(value:boolean){paused=value;if(value)leave();invalidate()},
+  design,dispose
+ };
 }

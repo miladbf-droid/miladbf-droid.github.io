@@ -55,122 +55,123 @@ const labels = {
 </Layout>
 
 <script>
-  const form = document.querySelector<HTMLFormElement>('#pub-filters')!;
-  const query = form.querySelector<HTMLInputElement>('#pub-search')!;
-  const type = form.querySelector<HTMLSelectElement>('#pub-type')!;
-  const year = form.querySelector<HTMLSelectElement>('#pub-year')!;
-  const count = form.querySelector<HTMLElement>('#pub-count')!;
-  const empty = document.querySelector<HTMLElement>('#pub-empty')!;
-  const groups = document.querySelectorAll<HTMLElement>('.year-group');
-  const normalize = (text: string) => text.normalize('NFD').toLowerCase()
-    .replace(/\p{M}/gu, '').replaceAll('ı', 'i').replace(/[’']/g, '')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  const index = Array.from(document.querySelectorAll<HTMLElement>('.bibliography [data-work]'), entry => ({
-    entry, text: normalize(entry.dataset.search!),
-  }));
-  let typing = false;
+  import { onPage, queryHistory } from '../lib/navigation';
+  onPage<HTMLFormElement>('#pub-filters', (form, signal) => {
+    const writeHistory = queryHistory(signal, restore);
+    const query = form.querySelector<HTMLInputElement>('#pub-search')!;
+    const type = form.querySelector<HTMLSelectElement>('#pub-type')!;
+    const year = form.querySelector<HTMLSelectElement>('#pub-year')!;
+    const count = form.querySelector<HTMLElement>('#pub-count')!;
+    const empty = document.querySelector<HTMLElement>('#pub-empty')!;
+    const groups = document.querySelectorAll<HTMLElement>('.year-group');
+    const normalize = (text: string) => text.normalize('NFD').toLowerCase()
+      .replace(/\p{M}/gu, '').replaceAll('ı', 'i').replace(/[’']/g, '')
+      .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const index = Array.from(document.querySelectorAll<HTMLElement>('.bibliography [data-work]'), entry => ({
+      entry, text: normalize(entry.dataset.search!),
+    }));
+    let typing = false;
 
-  function applyFilters() {
-    const words = normalize(query.value).split(' ');
-    let matches = 0;
-    for (const { entry, text } of index) {
-      const visible = (!type.value || entry.dataset.type === type.value)
-        && (!year.value || entry.dataset.year === year.value)
-        && words.every(word => text.includes(word));
-      entry.hidden = !visible;
-      if (visible) matches++;
-    }
-    for (const group of groups) group.hidden = !group.querySelector('[data-work]:not([hidden])');
-    empty.hidden = matches > 0;
-    count.textContent = `${matches} ${matches === 1 ? 'record' : 'records'}`;
-  }
-
-  function restore() {
-    const params = new URLSearchParams(location.search);
-    query.value = params.get('q') ?? '';
-    for (const field of [type, year]) {
-      field.value = params.get(field.name) ?? '';
-      if (field.selectedIndex < 0) field.selectedIndex = 0;
-    }
-    typing = false;
-    applyFilters();
-  }
-
-  function update(isText = false) {
-    const url = new URL(location.href);
-    for (const field of [query, type, year]) {
-      if (field.value) url.searchParams.set(field.name, field.value);
-      else url.searchParams.delete(field.name);
-    }
-    url.hash = '';
-    if (url.href !== location.href) {
-      if (typing && isText) history.replaceState(null, '', url);
-      else history.pushState(null, '', url);
-    }
-    typing = isText;
-    applyFilters();
-  }
-
-  query.addEventListener('input', () => update(true));
-  query.addEventListener('blur', () => { typing = false; });
-  for (const field of [type, year]) field.addEventListener('change', () => update());
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    update();
-  });
-  form.addEventListener('reset', event => {
-    event.preventDefault();
-    query.value = type.value = year.value = '';
-    update();
-    query.focus();
-  });
-  window.addEventListener('popstate', restore);
-  window.addEventListener('pageshow', restore);
-  restore();
-
-  for (const { entry } of index) {
-    const status = entry.querySelector<HTMLElement>('[data-copy-status]')!;
-    const manual = entry.querySelector<HTMLElement>('[data-copy-fallback]')!;
-    const field = manual.querySelector('textarea')!;
-    let trigger: HTMLButtonElement;
-    for (const button of entry.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
-      const label = button.querySelector('span')!;
-      const name = button.getAttribute('aria-label')!;
-      const initial = label.textContent!;
-      let timer: number | undefined;
-      function resetButton() {
-        button.setAttribute('aria-label', name);
-        label.textContent = initial;
-        status.textContent = '';
+    function applyFilters() {
+      const words = normalize(query.value).split(' ');
+      let matches = 0;
+      for (const { entry, text } of index) {
+        const visible = (!type.value || entry.dataset.type === type.value)
+          && (!year.value || entry.dataset.year === year.value)
+          && words.every(word => text.includes(word));
+        entry.hidden = !visible;
+        if (visible) matches++;
       }
-      button.addEventListener('click', async () => {
-        trigger = button;
-        window.clearTimeout(timer);
-        try {
-          await navigator.clipboard.writeText(button.dataset.copy!);
-          manual.hidden = true;
-          label.textContent = 'Copied';
-          button.setAttribute('aria-label', 'Copied');
-          status.textContent = initial === 'Copy BibTeX' ? 'BibTeX copied' : 'Citation copied';
-          timer = window.setTimeout(resetButton, 2200);
-        } catch {
-          manual.hidden = false;
-          resetButton();
-          field.value = button.dataset.copy!;
-          field.focus();
-          field.select();
+      for (const group of groups) group.hidden = !group.querySelector('[data-work]:not([hidden])');
+      empty.hidden = matches > 0;
+      count.textContent = `${matches} ${matches === 1 ? 'record' : 'records'}`;
+    }
+
+    function restore() {
+      const params = new URLSearchParams(location.search);
+      query.value = params.get('q') ?? '';
+      for (const field of [type, year]) {
+        field.value = params.get(field.name) ?? '';
+        if (field.selectedIndex < 0) field.selectedIndex = 0;
+      }
+      typing = false;
+      applyFilters();
+    }
+
+    function update(isText = false) {
+      const url = new URL(location.href);
+      for (const field of [query, type, year]) {
+        if (field.value) url.searchParams.set(field.name, field.value);
+        else url.searchParams.delete(field.name);
+      }
+      url.hash = '';
+      writeHistory(url, typing && isText);
+      typing = isText;
+      applyFilters();
+    }
+
+    query.addEventListener('input', () => update(true), { signal });
+    query.addEventListener('blur', () => { typing = false; }, { signal });
+    for (const field of [type, year]) field.addEventListener('change', () => update(), { signal });
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      update();
+    }, { signal });
+    form.addEventListener('reset', event => {
+      event.preventDefault();
+      query.value = type.value = year.value = '';
+      update();
+      query.focus();
+    }, { signal });
+    restore();
+
+    for (const { entry } of index) {
+      const status = entry.querySelector<HTMLElement>('[data-copy-status]')!;
+      const manual = entry.querySelector<HTMLElement>('[data-copy-fallback]')!;
+      const field = manual.querySelector('textarea')!;
+      let trigger: HTMLButtonElement;
+      for (const button of entry.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
+        const label = button.querySelector('span')!;
+        const name = button.getAttribute('aria-label')!;
+        const initial = label.textContent!;
+        let timer: number | undefined;
+        signal.addEventListener('abort', () => window.clearTimeout(timer), { once: true });
+        function resetButton() {
+          button.setAttribute('aria-label', name);
+          label.textContent = initial;
+          status.textContent = '';
         }
-      });
+        button.addEventListener('click', async () => {
+          trigger = button;
+          window.clearTimeout(timer);
+          try {
+            await navigator.clipboard.writeText(button.dataset.copy!);
+            if (signal.aborted) return;
+            manual.hidden = true;
+            label.textContent = 'Copied';
+            button.setAttribute('aria-label', 'Copied');
+            status.textContent = initial === 'Copy BibTeX' ? 'BibTeX copied' : 'Citation copied';
+            timer = window.setTimeout(resetButton, 2200);
+          } catch {
+            if (signal.aborted) return;
+            manual.hidden = false;
+            resetButton();
+            field.value = button.dataset.copy!;
+            field.focus();
+            field.select();
+          }
+        }, { signal });
+      }
+      function close() {
+        manual.hidden = true;
+        trigger.focus();
+      }
+      manual.querySelector('button')!.addEventListener('click', close, { signal });
+      manual.addEventListener('keydown', event => {
+        if (event.key === 'Escape') close();
+      }, { signal });
     }
-    function close() {
-      manual.hidden = true;
-      trigger.focus();
-    }
-    manual.querySelector('button')!.addEventListener('click', close);
-    manual.addEventListener('keydown', event => {
-      if (event.key === 'Escape') close();
-    });
-  }
+  });
 </script>
 
 <style>

@@ -4,7 +4,7 @@ import { compareSettings, front, peakText, volumeText, x, y, type Setting } from
 const html = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const input = (id: string) => html<HTMLInputElement>(id)
 
-export function connectComparison() {
+export function connectComparison(signal: AbortSignal) {
   const primary = input('storage-time')
   const secondary = input('second-time')
   const compare = input('compare-flow')
@@ -25,7 +25,7 @@ export function connectComparison() {
   let repeat = false
 
   function sync() {
-    if (!results.length) return
+    if (signal.aborted || !results.length) return
     const selected = results[primary.valueAsNumber - 1]
     const second = results[secondary.valueAsNumber - 1]
     selector.value = primary.value
@@ -52,7 +52,7 @@ export function connectComparison() {
   }
 
   function drawFront() {
-    if (!results.length || !inView || (!firstView && !repeat)) return
+    if (signal.aborted || !results.length || !inView || (!firstView && !repeat)) return
     firstView = false
     animation?.cancel()
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches && line.animate) {
@@ -69,6 +69,7 @@ export function connectComparison() {
   }
 
   function render(data: Setting[]) {
+    if (signal.aborted) return
     results = data
     line.setAttribute('points', front(results))
     selector.disabled = false
@@ -86,6 +87,7 @@ export function connectComparison() {
   }
 
   function fallback() {
+    if (signal.aborted) return
     worker?.terminate()
     worker = undefined
     // Preserve the interaction when a browser blocks worker scripts.
@@ -97,15 +99,15 @@ export function connectComparison() {
     drawFront()
   }, { threshold: .1 })
   observer.observe(chart)
-  primary.addEventListener('input', sync)
-  secondary.addEventListener('input', sync)
-  compare.addEventListener('change', () => queueMicrotask(sync))
-  html('reset-flow').addEventListener('click', () => queueMicrotask(sync))
-  selector.onchange = () => load(selector.value)
+  primary.addEventListener('input', sync, { signal })
+  secondary.addEventListener('input', sync, { signal })
+  compare.addEventListener('change', () => queueMicrotask(sync), { signal })
+  html('reset-flow').addEventListener('click', () => queueMicrotask(sync), { signal })
+  selector.addEventListener('change', () => load(selector.value), { signal })
   html('trade-table').addEventListener('click', event => {
     const row = (event.target as Element).closest<HTMLElement>('tr[data-setting]')
     if (row) load(row.dataset.setting!)
-  })
+  }, { signal })
   chart.addEventListener('click', e => {
     const matrix = chart.getScreenCTM()
     if (!matrix) return
@@ -117,13 +119,13 @@ export function connectComparison() {
       if (delta < distance) { distance = delta; hours = dot.dataset.hour! }
     }
     if (hours) load(hours)
-  })
-  run.onclick = () => {
+  }, { signal })
+  run.addEventListener('click', () => {
     repeat = true
     run.disabled = true
     status.textContent = 'Comparing settings…'
     calculate()
-  }
+  }, { signal })
   try {
     worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = (e: MessageEvent<Setting[]>) => render(e.data)
@@ -132,9 +134,12 @@ export function connectComparison() {
   } catch {
     fallback()
   }
-  window.addEventListener('pagehide', e => {
-    if (e.persisted) return
-    worker?.terminate()
+  signal.addEventListener('abort', () => {
+    if (worker) {
+      worker.onmessage = worker.onerror = null
+      worker.terminate()
+    }
+    animation?.cancel()
     observer.disconnect()
-  })
+  }, { once: true })
 }

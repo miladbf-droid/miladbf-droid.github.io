@@ -1,103 +1,195 @@
-import { DoubleSide, ShaderMaterial, Vector4 } from 'three';
-import { mouth } from './catchment';
+import { BackSide, DataTexture, LinearFilter, LinearMipMapLinearFilter, RepeatWrapping, ShaderMaterial, Vector4 } from 'three';
+import {generator} from './catchment';
 
-export type SceneState = ReturnType<typeof parameters>;
-export const parameters = () => ({
-  phase: { value:new Vector4(0,0,0,0) }, // shading, dark palette, seconds, pulse strength
-  routing: { value:new Vector4(0,0,0,0) }, // reduction, lag, selected component, water displacement
-});
-const vertex = `
-  varying vec3 localPosition;
-  varying vec3 normalAt;
-  void main() {
-    localPosition = position;
-    normalAt = normal;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
-  }`;
-const prelude = `
-  varying vec3 localPosition;
-  varying vec3 normalAt;
-  uniform vec4 phase;
-  uniform vec4 routing;
-  const vec3 accent = vec3(.643,.271,.145);
-  float isoline(float v,float w){
-    float delta = max(.00001,fwidth(v));
-    return (1.-smoothstep(.0,w,abs(fract(v+.5)-.5)/delta)) * (1.-smoothstep(.35,1.,delta));
-  }
-  float hash21(vec2 p){ return fract(43758.54*sin(dot(p,vec2(127.1,311.7)))); }
-`;
-
-// Normals supply relief shading. Isolines are evaluated in the original model
-// coordinates so the contour interval stays fixed as the topography lifts.
-export function land(state:SceneState, section=false) {
-  return new ShaderMaterial({
-    side:DoubleSide, uniforms:state, vertexShader:
-      'attribute float creek; varying float vCreek;\n'+vertex.replace('localPosition = position;', 'vCreek=creek; localPosition=position;'),
-    fragmentShader:prelude+`
-    varying float vCreek;
-    void main() {
-      vec3 p=localPosition;
-      vec3 n=normalize(normalAt);
-      float h=p.y;
-      vec3 ink = vec3(.085,.21,.217);
-      vec3 sheet = mix(vec3(.954,.94,.899),vec3(.205,.27,.27),phase.y);
-      float sideLight = dot(n,normalize(vec3(-.77,.69,-.47)));
-      vec3 meadow = mix(vec3(.737,.775,.647),vec3(.395,.534,.446),smoothstep(.35,2.75,h));
-      vec3 rocks = mix(vec3(.538,.53,.465), vec3(.773,.769,.69), smoothstep(2.5,4.25,h));
-      float scree = smoothstep(2.3,3.55,h+.84*(1.-n.y));
-      vec3 pigment = mix(meadow,rocks,scree);
-      float snow = smoothstep(3.27,3.73,h-.65*(1.-n.y)+.16*sin(5.*p.x+2.*p.z));
-      pigment = mix(pigment,vec3(.99,.983,.94),snow);
-      vec3 c=mix(sheet,mix(pigment,pigment*vec3(.58,.69,.72),phase.y),.26+.74*phase.x);
-      c *= (.93+.204*sideLight) + phase.x*(.165*sideLight-.078);
-      c = min(c,vec3(.939,.927,.891));
-      float indexLine=isoline(h/.66,.99);
-      float thinLine=isoline(h/.132,.754);
-      float grid=max(isoline(p.x/.74,.61),isoline(p.z/.74,.61));
-      vec3 contour = mix(ink,vec3(.875,.894,.796),phase.y*.85);
-      c=mix(c,contour,(.53*indexLine+.335*thinLine+.115*grid)*(1.-phase.x*.71));
-      if (${section ? 'true' : 'false'}) {
-        float layer=h+.073*sin(1.6*p.x+.9*p.z)+.047*sin(1.84*p.z);
-        c=mix(vec3(.795,.748,.639),vec3(.321,.365,.34),phase.y)*(.91+.11*abs(n.z));
-        c*=.91+.045*sin(layer*17.)+.027*cos(layer*27.);
-        c=mix(c,ink,.36*isoline(layer/.195,.84));
-        c=mix(c,ink,.46*(1.-smoothstep(-.61,-.55,h)));
-      }else{
-        float lengthFromStem=abs(p.x-(${mouth.x.toFixed(5)}));
-        float streamWidth=max(.016,.061-.014*lengthFromStem);
-        float antialias=max(.006,fwidth(vCreek)*.45);
-        float channel=(1.-smoothstep(streamWidth-antialias,streamWidth+antialias,abs(vCreek)))
-          *(1.-smoothstep(2.37,2.87,lengthFromStem));
-        c=mix(c,vec3(.018,.341,.428),channel);
-      }
-      c+=.011*(hash21(floor(gl_FragCoord.xy))-.5);
-      c=mix(c,accent,.19*step(.5,routing.z)*(1.-step(1.5,routing.z)));
-      gl_FragColor=vec4(c,1.);
-    }`
-  });
+export function parameters(){
+ const rnd=generator(6708);
+ const pixels=Uint8Array.from({length:256*256*4},()=>rnd()*256);
+ const grain=new DataTexture(pixels,256,256);
+ grain.wrapS=grain.wrapT=RepeatWrapping;
+ grain.generateMipmaps=true;
+ grain.magFilter=LinearFilter;grain.minFilter=LinearMipMapLinearFilter;grain.needsUpdate=true;
+ // Time, camera progress, peak attenuation, lag.
+ return {grain:{value:grain},phase:{value:new Vector4(0,0,0,0)},day:{value:0}};
 }
 
-export function water(state:SceneState,pool=false) {
-  return new ShaderMaterial({
-    side:DoubleSide, uniforms:state, vertexShader:vertex,
-    fragmentShader:prelude+`
-    void main() {
-      vec3 p=localPosition;
-      float t=phase.z;
-      float along=p.z+.087*sin(p.x*5.-t*.6)+.039*cos(p.x*11.+t);
-      float ripple=sin(along*31.-t*1.63)*.5+.5;
-      float fine=cos(along*72.-t*1.67+p.x*8.)*.5+.5;
-      vec3 c=mix(vec3(.004,.329,.404),vec3(.08,.574,.603),.17+.19*ripple+.14*fine+.22*phase.y);
-      c+=vec3(.065,.095,.087)*smoothstep(.81,.98,ripple)*fine;
-      c+=vec3(.1,.12,.14)*smoothstep(.82,.97,fine)*smoothstep(.62,.93,ripple);
-      float cycle=mod(t/4.7,1.)*7.5-1.5-1.84*routing.y;
-      float dist=(p.z-1.82)-cycle;
-      float crest=exp(-dist*dist/(.081+.21*routing.x));
-      float wake=crest*phase.w*step(1.81,p.z)*(1.-routing.x);
-      c=mix(c,vec3(.795,.967,.926),wake);
-      float chosen=1.-step(.3,abs(routing.z-${pool?'2.0':'3.0'}));
-      c=mix(c,vec3(.86,.465,.206),chosen*.6);
-      gl_FragColor=vec4(c,1.);
-    }`
-  });
+const shared=`
+ uniform sampler2D grain;
+ uniform vec4 phase;
+ uniform float day;
+ varying vec3 world;
+ #define t phase.x
+ #define chapter phase.y
+ float fieldNoise(vec2 coord){return texture2D(grain,(coord+.5)/256.).r;}
+ float ramp(float a,float b,float x){return smoothstep(a,b,x);}
+ float stripe(float x,float width){
+    float dx=max(.0001,fwidth(x));
+    return (1.-smoothstep(.0,dx*width,abs(fract(x+.5)-.5)))*(1.-smoothstep(.31,1.2,dx));
+ }
+ float mapMode(){return ramp(2.44,2.88,chapter)*(1.-ramp(3.2,3.86,chapter));}
+ float gridMode(){return ramp(.22,.86,chapter)*(1.-ramp(1.27,1.85,chapter));}
+ vec3 haze(vec3 c,vec3 pos){
+   float d=distance(cameraPosition,pos);
+   float surveyMap=mapMode();
+   float depth=d*(1.-.76*surveyMap);
+   float fog=1.-exp(-max(0.,depth-2.1)*(.059+day*.009));
+   vec3 mist=mix(vec3(.115,.315,.44),vec3(.47,.71,.79),ramp(5.,32.,depth));
+   mist+=day*vec3(.11,.128,.15);
+   float low=exp(-max(0.,pos.y-1.6)*.86);
+   float seam=fieldNoise(pos.xz*.58)*.18+.82;
+   float veil=low*ramp(4.,15.,depth)*seam;
+   c=mix(c,mist,fog);
+   return mix(c,vec3(.59,.88,.94),veil*.44);
+ }
+`;
+const vertexShader=`
+ attribute vec2 field;
+ varying vec3 world;
+ varying vec3 N;
+ varying vec2 data;
+ void main(){
+   world=position; N=normal; data=field;
+   gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+ }
+`;
+
+type State=ReturnType<typeof parameters>;
+export function sky(uniforms:State){
+ return new ShaderMaterial({uniforms,side:BackSide,depthWrite:false,vertexShader:`
+ varying vec3 world;
+ void main(){world=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+ `,fragmentShader:shared+`
+ void main(){
+   vec3 v=normalize(world);
+   float y=max(v.y,0.);
+   vec2 uv=v.xz/(y+.16);
+   float band=exp(-y*6.2);
+   vec3 c=mix(vec3(.015,.045,.098),vec3(.145,.356,.52),exp(-y*3.9));
+   c=mix(c,vec3(.57,.795,.864),band*band);
+   c+=day*vec3(.075,.14,.18);
+   float n=0.;
+   vec2 u=uv*vec2(3.,13.);
+   n+=fieldNoise(u)*.54;
+   n+=fieldNoise(u*2.3)*.26;
+   n+=fieldNoise(u*4.47)*.13;
+   n+=fieldNoise(u*9.6)*.07;
+   c+=ramp(.32,.83,n)*exp(-y*9.)*vec3(.32,.375,.38);
+   vec2 star=v.xy*154.+v.z*73.;
+   vec2 rand=texture2D(grain,(floor(star)+.5)/256.).gb;
+   vec2 p=fract(star)-.5;
+   float speck=exp(-dot(p,p)*177.)*step(.91,rand.x)*rand.y;
+   c+=speck*.64*ramp(.12,.4,y)*(1.-day*.72);
+   c+=.006*(texture2D(grain,gl_FragCoord.xy/256.).r-.5);
+   gl_FragColor=vec4(c,1.);
+ }`});
+}
+export function land(uniforms:State){
+ return new ShaderMaterial({uniforms,vertexShader,fragmentShader:shared+`
+ varying vec3 N;
+ varying vec2 data;
+ void main(){
+  vec3 n=normalize(N);
+  vec2 uv=world.xz+world.y*vec2(.45,.32);
+  float rock=fieldNoise(uv*14.)*.46+fieldNoise(uv*42.)*.32+fieldNoise(uv*120.)*.22;
+  float lit=max(0.,dot(n,normalize(vec3(-.83,.46,-.73))));
+  float relief=world.y-data.y;
+  float slope=1.-n.y;
+  float summit=ramp(1.28,3.95,relief+rock*.77-slope*.9);
+  vec3 dark=mix(vec3(.009,.052,.086),vec3(.035,.106,.15),rock);
+  vec3 bright=mix(vec3(.047,.204,.237),vec3(.38,.58,.67),summit);
+  vec3 c=mix(dark,bright,(.12+.88*lit)*(.47+.89*rock));
+  c+=vec3(.15,.24,.26)*pow(max(0.,rock-.12),2.)*(.22+lit);
+  c*=.76+.24*ramp(.0,.3,data.x);
+  c+=day*vec3(.035,.065,.078);
+  float cart=mapMode(),wire=gridMode();
+  vec2 grid=world.xz*4.;
+  float iso=stripe(world.y*11.,.87);
+  float bold=stripe(world.y*2.2,1.);
+  float mesh=max(stripe(grid.x,1.),stripe(grid.y,1.));
+  float dots=step(.34,mesh)*min(stripe(grid.x,2.),stripe(grid.y,2.));
+  vec3 ink=vec3(.204,.769,.75);
+  c=mix(c,vec3(.014,.077,.105),.85*max(cart,wire*.82));
+  c+=ink*(iso*(.064+wire*.106+cart*.14)+bold*(.087+.18*wire));
+  c+=ink*(mesh*.24*wire+dots*(.45*wire+cart*.73));
+  // A pair of small tributaries follows the actual triangulated surface.
+  float bank=data.x;
+  float brook=world.z+bank*.62+.113*sin(5.2*bank)+.063*sin(10.31*bank);
+  float channel=min(abs(brook+.89),abs(brook+4.22));
+  float feeder=abs(brook+.89-max(0.,bank-.8)*.65);
+  channel=min(channel,feeder);
+  float tributary=(1.-ramp(.012,.03+fwidth(brook),channel))*(1.-ramp(1.6,3.2,bank));
+  c+=ink*tributary*(.48+.29*wire);
+  c+=ink*.24*(1.-ramp(.0,.036,bank));
+  gl_FragColor=vec4(haze(c,world),1.);
+ }`});
+}
+
+export function water(uniforms:State){
+ return new ShaderMaterial({uniforms,vertexShader,fragmentShader:shared+`
+ varying vec2 data;
+ void main(){
+   float edge=min(data.x,1.-data.x)*data.y;
+   vec2 q=world.xz;
+   vec2 a=q*vec2(2.,14.)+vec2(.11,-.74)*t;
+   float waves=fieldNoise(a)*.48+fieldNoise(a*2.27+vec2(.26*t,t*.82))*.28
+              +fieldNoise(a*5.48-vec2(.43*t,t*.3))*.16+fieldNoise(a*13.7)*.08;
+   vec3 v=normalize(cameraPosition-world);
+   float grazing=1.-max(v.y,0.);
+   float gloss=clamp(grazing*grazing+.48*(waves-.5),.0,1.);
+   float sheen=exp(-pow(abs(data.x-.55)*3.1,2.))*(.53+waves*.88);
+   float lake=ramp(1.55,4.,data.y);
+   float reflection=ramp(.0,.67,edge+waves*.35-.13);
+   float ripple=fieldNoise(q*vec2(31.,142.)+t*.3);
+   float streak=ramp(.41,.76,.8*waves+.2*ripple);
+   vec3 c=mix(vec3(.022,.12,.192),vec3(.055,.51,.56),gloss*.88+.1);
+   c=mix(c,vec3(.71,.965,.992),gloss*sheen*(.46+streak*.39));
+   c+=vec3(.041,.165,.172)*waves+vec3(.65,.86,.91)*ramp(.56,.86,waves)*(.11+gloss*.62)*ripple;
+   c*=mix(.25,1.,reflection); c*=1.-lake*.18;
+   c+=vec3(.087,.29,.28)*(1.-ramp(0.,.044,edge))*(.55+waves);
+   float line=(data.x+.009*sin(q.y*5.-t+data.x*5.)+.005*waves)*16.;
+   float trace=stripe(line,.92)*ramp(.28,.75,fieldNoise(vec2(floor(line+.5),q.y*1.5-t*.68)));
+   float streams=1.-ramp(1.8,3.2,data.y);
+   float survey=max(gridMode(),mapMode());
+   c=mix(c,vec3(.046,.43,.455),survey*.69);
+   c+=vec3(.43,.91,.872)*trace*(.115+survey*.72)*streams;
+   float outflow=step(1.82,q.y);
+   float peak=2.+mod(t*.84-phase.w,7.);
+   float pulse=exp(-pow(abs(q.y-peak)*2.8,2.))*(1.-phase.z);
+   c+=vec3(.49,.81,.88)*pulse*outflow*(.47+.53*waves);
+   // Fine, advected flecks follow the stream coordinate, even through bends.
+   vec2 cell=vec2(34.*data.x,12.*q.y-3.65*t);
+   vec2 jitter=texture2D(grain,(floor(cell)+.5)/256.).gb;
+   vec2 d=(fract(cell)-.5)*vec2(1.,.68);
+   float fleck=(1.-smoothstep(.01,.078+fwidth(cell.x)*.55,length(d)))*step(.86,jitter.g);
+   c+=vec3(.66,.97,.92)*fleck*streams*(.55+.45*sin(t*2.+jitter.x*25.))*ramp(.03,.25,edge);
+   c+=day*vec3(.078,.084,.085);
+   gl_FragColor=vec4(haze(c,world),1.);
+ }`});
+}
+
+export function needles(uniforms:State){
+ return new ShaderMaterial({uniforms,vertexShader:`
+ varying vec3 world;
+ varying vec2 plane;
+ varying float tint;
+ void main(){
+   vec3 root=instanceMatrix[3].xyz;
+   float h=instanceMatrix[1].y;
+   world=root+vec3(viewMatrix[0][0],0.,viewMatrix[2][0])*position.x*instanceMatrix[0].x+vec3(0.,h*position.y,0.);
+   plane=uv;
+   tint=fract(dot(root.xz,vec2(26.24,79.5)));
+   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+ }`,fragmentShader:shared+`
+ varying vec2 plane;
+ varying float tint;
+ void main(){
+   vec2 p=plane;
+   float tail=1.-p.y;
+   float fan=fract(tail*6.2+tint*.43);
+   float edge=tail*(.25+.18*fan+fieldNoise(vec2(plane.y*57.,tint*115.))*.154);
+   if(p.y<.11)edge=.034;
+   if(abs(p.x-.5)>edge) discard;
+   vec3 c=mix(vec3(.008,.038,.059),vec3(.075,.19,.202),(.8-p.x*.65)*(.32+tint*.4)*(.55+p.y*.45));
+   c+=.064*day;
+   gl_FragColor=vec4(haze(c,world),1.);
+ }`});
 }

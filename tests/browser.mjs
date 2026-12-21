@@ -7,6 +7,7 @@ import { verifyPublications } from './publications.mjs';
 import { verifyMap } from './map.mjs';
 import { verifyLab } from './lab.mjs';
 import { verifyExperiment } from './experiment.mjs';
+import { chapter, waitForChapter, verifyStory } from './journey.mjs';
 
 const browser=await launch();
 const {server,url}=await serve();
@@ -82,11 +83,13 @@ async function crawl(){
 
 async function atlasAndNavigation(p,narrow){
  await p.goto(url);
+ await waitForChapter(p,'top');
  await p.keyboard.press('Tab');
  assert.ok(await p.locator('.skip:focus-visible').count());
  await p.keyboard.press('Enter');
- assert.ok(await p.locator('main:focus').count());
+ await p.locator('main:focus').waitFor();
  await p.goto(url);
+ await waitForChapter(p,'top');
  if(narrow){
    assert.ok(await p.evaluate(()=>matchMedia('(prefers-reduced-motion:reduce)').matches));
    await p.locator('#menu').click();
@@ -96,8 +99,12 @@ async function atlasAndNavigation(p,narrow){
    assert.ok(await p.locator('#menu:focus').count());
    await p.locator('#menu').click();
    await p.locator('#primary a').first().click();
-   assert.equal(p.url(),url+'research/');
+   await p.waitForURL(url+'research/');
+   await p.locator('main h1',{hasText:'Research'}).waitFor();
    await p.goBack();
+   await p.waitForURL(url);
+   await waitForChapter(p,'top');
+   assert.equal(await p.locator('#menu').getAttribute('aria-expanded'),'false');
  }
  await p.keyboard.press('Control+k');
  await p.fill('#find input','water lab');
@@ -119,16 +126,24 @@ async function atlasAndNavigation(p,narrow){
  await p.keyboard.press('/');
  await p.fill('#find input','Karaj');
  await p.locator('.results a:visible').first().click();
- await p.waitForURL('**/publications/#karaj');
+ await p.waitForURL(url+'publications/#karaj');
+ await p.locator('#karaj').waitFor();
  await p.goto(url);
- const label=p.locator('.pin');
- const pick=async i=>{
+ await chapter(p,'focus');
+ const label=p.locator('#focus .pin');
+ const selected=p.locator('#reading .sheet:visible');
+ const projectLink=id=>selected.locator('a[href="'+base+'research/'+id+'/"]');
+ const pick=async (i,fromURL=true)=>{
+   await waitForChapter(p,'focus');
    const id=await label.nth(i).getAttribute('data-id');
-   assert.equal(await label.nth(i).getAttribute('aria-pressed'),'true','failed to select '+id);
-   assert.equal(await p.locator('#reading .sheet:visible a').getAttribute('href'),base+'research/'+id+'/');
-   assert.equal(await p.locator('.markers .active').getAttribute('data-pin'),String(i));
+   await p.locator('#focus .pin[data-id="'+id+'"][aria-pressed="true"]').waitFor();
+   assert.equal(await p.locator('#focus .pin[aria-pressed="true"]').count(),1);
+   assert.equal(await selected.count(),1);
+   await projectLink(id).waitFor();
+   if(fromURL)assert.equal(new URL(p.url()).searchParams.get('project'),id);
  };
- await pick(0);
+ assert.equal(await label.count(),4);
+ await pick(0,false);
  await label.first().press('ArrowRight');
  await pick(1);
  assert.ok(await label.nth(1).evaluate(el=>el.matches(':focus-visible')));
@@ -137,52 +152,34 @@ async function atlasAndNavigation(p,narrow){
  await p.reload(); await pick(2);
  await p.goBack(); await pick(1);
  await p.goForward(); await pick(2);
- await p.locator('#reading .sheet:visible a').click();
- assert.equal(p.url(),url+'research/water-quality/');
+ await projectLink('water-quality').click();
+ await p.waitForURL(url+'research/water-quality/');
+ await p.locator('body[data-page="reading"] main h1').waitFor();
  await p.goBack(); await pick(2);
  for(const i of [3,1,2,0]){
-   const marker=p.locator('[data-pin="'+i+'"] circle').last();
-   if(narrow) await marker.tap();
-   else await marker.click();
+   if(narrow) await label.nth(i).tap();
+   else await label.nth(i).click();
    await pick(i);
-   await label.nth(i).click(); await pick(i);
  }
- await p.locator('#reading .sheet:visible a').click();
+ await projectLink('reservoir-releases').click();
+ await p.waitForURL(url+'research/reservoir-releases/');
  await p.locator('a[href="#experiment"]').click();
- assert.ok(p.url().endsWith('#experiment'));
+ await p.waitForURL(url+'research/reservoir-releases/#experiment');
+ await p.locator('#storage-time').waitFor();
  await p.locator('#copy-email').click();
+ await p.locator('#copy-status',{hasText:'Email copied'}).waitFor();
  assert.equal(await p.evaluate(()=>navigator.clipboard.readText()),await p.locator('.mail a').textContent());
  await p.locator('.colophon a').click();
+ await p.waitForURL(url+'research/reservoir-releases/#top');
  await p.locator('.nav-cv').click();
+ await p.waitForURL(url+'cv/');
+ await p.locator('#print-cv').waitFor();
  await p.evaluate(()=>window.print=()=>document.body.dataset.print='ok');
  await p.locator('#print-cv').click();
  assert.equal(await p.locator('body').getAttribute('data-print'),'ok');
  const download=p.waitForEvent('download');
  await p.locator('a[download]').click();
  assert.equal((await download).suggestedFilename(),'Milad-Basirifard-CV.pdf');
-}
-async function verifyStory(p,reduced){
- await p.goto(url);
- await p.locator('a[href="#watershed"]').click();
- if(!reduced && await p.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'))){
-   await p.locator('#watershed.ready canvas').waitFor({timeout:15000});
-   await p.locator('#pause-flow').click();
-   assert.equal(await p.locator('#pause-flow').getAttribute('aria-label'),'Resume water animation');
-   await p.locator('#pause-flow').click();
- }
- for(let n of [1,2,3,4,0]){
-  const b=p.locator('#steps button').nth(n);
-  await b.click();
-  await p.waitForFunction(i=>document.querySelectorAll('#steps button')[i].getAttribute('aria-pressed')==='true',n);
-  assert.equal(await p.locator('.chapter:visible').count(),1);
- }
- if(reduced)assert.equal(await p.locator('#basin-view canvas').count(),0);
- await p.locator('[data-part=dam]').press('Enter');
- await p.waitForURL('**/research/reservoir-releases/');
- await p.locator('#theme').click();
- await p.reload();
- assert.equal(await p.locator('html').getAttribute('data-theme'),'dark');
- await p.locator('#theme').click();
 }
 try{
  await crawl();
@@ -194,10 +191,11 @@ try{
   await verifyLab(p,url);
   await p.locator('#view-pulse').click();
   await p.waitForURL('**/?storage=6#watershed');
+  await waitForChapter(p,'watershed');
   await p.locator('#routing-value').waitFor({state:'visible'});
   assert.match(await p.locator('#routing-value').textContent(),/6 h time constant/);
   await verifyMap(p,url);
-  await verifyStory(p,width===390);
+  await verifyStory(p,url,width===390);
   await verifyPublications(p,url);
   console.log(width+'px interactions passed');
   await p.context().close();
@@ -209,8 +207,11 @@ try{
   assert.ok(await p.locator('main h1').isVisible());
   assert.ok(await p.locator('a[href^="mailto:"]').first().isVisible());
  }
- await p.goto(url);await p.locator('.pin').first().click();
- assert.ok(await p.locator('#flow-results').isVisible());
+ await p.goto(url);
+ assert.equal(await p.locator('#focus .pin').first().getAttribute('href'),base+'research/reservoir-releases/');
+ await p.locator('#focus .pin').first().click();
+ await p.waitForURL(url+'research/reservoir-releases/');
+ await p.locator('#flow-results').waitFor();
  await p.goto(url+'publications/');
  assert.ok(await p.locator('article[data-work]:visible').count()>=14);
  await p.locator('article a[download]').first().waitFor();
